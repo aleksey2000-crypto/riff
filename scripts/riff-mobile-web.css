@@ -52,8 +52,8 @@ html.riff-web .btn-icon-pill,
 html.riff-web .control-btn { min-height: 44px; }
 html.riff-web :is(.nav-item, .btn-icon-pill, .btn-play-pause, .control-btn):active { transform: scale(.97); }
 html.riff-web .riff-cloud-auth-card {
-  width: min(440px, calc(100vw - 32px)) !important;
-  max-width: calc(100vw - 32px) !important;
+  width: min(440px, calc(100vw - 64px)) !important;
+  max-width: calc(100vw - 64px) !important;
   min-width: 0 !important;
   max-height: 100%;
   overflow-y: auto;
