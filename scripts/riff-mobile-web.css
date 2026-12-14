@@ -93,6 +93,15 @@ html.riff-web .riff-cloud-auth-divider { color: #98939d !important; }
   html.riff-web .top-nav { padding-top: max(12px, env(safe-area-inset-top)); }
 }
 
+/* The desktop renderer can inherit a wider layout viewport on mobile browsers.
+   Keep the sign-in gate sized from the portrait screen height as well. */
+@media (max-aspect-ratio: 3/4) {
+  html.riff-web .riff-cloud-auth-card {
+    width: min(440px, max(280px, 40vh)) !important;
+    max-width: min(440px, max(280px, 40vh)) !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html.riff-web *, html.riff-web *::before, html.riff-web *::after {
     scroll-behavior: auto !important;
