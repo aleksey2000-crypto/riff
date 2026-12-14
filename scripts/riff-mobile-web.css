@@ -1,0 +1,103 @@
+html.riff-web,
+html.riff-web body {
+  width: 100%;
+  min-width: 320px;
+  height: 100%;
+  min-height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.riff-web body {
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  background: #0b0b0e;
+  color: #f5f3f8;
+}
+
+html.riff-web #boot-skeleton { padding-top: env(safe-area-inset-top); }
+html.riff-web .titlebar { display: none !important; }
+html.riff-web .app-layout { min-height: 0; }
+html.riff-web .top-nav { padding-top: max(8px, env(safe-area-inset-top)); }
+html.riff-web :is(button, a, [role="button"], input, select) { touch-action: manipulation; }
+html.riff-web button { -webkit-appearance: none; }
+html.riff-web .sidebar { padding-bottom: env(safe-area-inset-bottom); }
+html.riff-web .main-content { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+html.riff-web .playbar { bottom: calc(64px + env(safe-area-inset-bottom)); }
+html.riff-web .right-panel { padding-bottom: env(safe-area-inset-bottom); }
+html.riff-web .sidebar-resize-edge,
+html.riff-web #btn-mini-player,
+html.riff-web #btn-mini-lyrics,
+html.riff-web #btn-minimize,
+html.riff-web #btn-maximize,
+html.riff-web #btn-close,
+html.riff-web .window-controls,
+html.riff-web [data-cat="advanced"],
+html.riff-web [data-cat="plugins"],
+html.riff-web #css-editor,
+html.riff-web #nav-local { display: none !important; }
+
+html.riff-web .native-audio { display: none !important; }
+html.riff-web .player-bar,
+html.riff-web .playbar { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+html.riff-web :is(.modal-backdrop, .dialog-backdrop, .settings-overlay) { padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
+html.riff-web .riff-cloud-auth-gate { padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)) !important; }
+html.riff-web :is(input, textarea, select) { font-size: max(16px, 1em); }
+html.riff-web .nav-item,
+html.riff-web .btn-icon-pill,
+html.riff-web .control-btn { min-height: 44px; }
+html.riff-web :is(.nav-item, .btn-icon-pill, .btn-play-pause, .control-btn):active { transform: scale(.97); }
+html.riff-web .riff-cloud-auth-card {
+  width: min(440px, calc(100vw - 32px)) !important;
+  max-width: calc(100vw - 32px) !important;
+  min-width: 0 !important;
+  max-height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box !important;
+  padding: clamp(22px, 6vw, 34px) !important;
+  background: #151319 !important;
+  border-color: rgba(255,255,255,.1) !important;
+  box-shadow: 0 28px 90px rgba(0,0,0,.48) !important;
+}
+html.riff-web .riff-cloud-auth-mark {
+  width: 58px !important;
+  height: 58px !important;
+  border-radius: 50% !important;
+  color: transparent !important;
+  border: 1px solid rgba(255,255,255,.2);
+  background-color: #08080a !important;
+  background-image: url('./assets/icon.png') !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  background-size: cover !important;
+}
+html.riff-web .riff-cloud-auth-github,
+html.riff-web .riff-cloud-auth-telegram {
+  color: #fff !important;
+  background: linear-gradient(135deg, #ff174d, #ff5275) !important;
+}
+html.riff-web .riff-cloud-auth-divider { color: #98939d !important; }
+
+@media (max-width: 600px) {
+  html.riff-web .sidebar { height: calc(58px + env(safe-area-inset-bottom)); }
+  html.riff-web .playbar { bottom: calc(66px + env(safe-area-inset-bottom)); }
+  html.riff-web .app-layout { margin-bottom: calc(140px + env(safe-area-inset-bottom)); }
+  html.riff-web .main-content { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
+
+@media (display-mode: standalone) {
+  html.riff-web .top-nav { padding-top: max(12px, env(safe-area-inset-top)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.riff-web *, html.riff-web *::before, html.riff-web *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
