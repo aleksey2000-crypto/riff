@@ -60,6 +60,10 @@ for (const name of ['app.js', 'styles.css']) {
       '  function startCrossfadeTailFromCurrent(fadeSec) {\n    if (document.documentElement.classList.contains(\'riff-web\')) return;\n    if (!el.nativeAudio || !el.nativeAudio.src || el.nativeAudio.paused) return;',
       'single-element iOS playback');
     contents = replaceRequired(contents,
+      '    const isMini = window.innerWidth <= 520;',
+      '    const isMini = !document.documentElement.classList.contains(\'riff-web\') && window.innerWidth <= 520;',
+      'mobile app layout');
+    contents = replaceRequired(contents,
       '  async function importLocalFiles() {\n    if (!window.electronAPI || !window.electronAPI.importAudioFiles) return;',
       '  async function importLocalFiles() {\n    if (document.documentElement.classList.contains(\'riff-web\')) return;\n    if (!window.electronAPI || !window.electronAPI.importAudioFiles) return;',
       'browser local-file metadata scan');
@@ -174,7 +178,7 @@ fs.writeFileSync(path.join(output, 'manifest.webmanifest'), JSON.stringify({
 }, null, 2));
 fs.writeFileSync(path.join(output, 'sw.js'), [
   "'use strict';",
-  "var CACHE = 'riff-music-shell-v2';",
+  "var CACHE = 'riff-music-shell-v3';",
   "var SHELL = ['./', './index.html', './styles.css', './mobile-web.css', './app.js', './audio.js', './defaults.json', './lyrics-rtl.js', './shapes.js', './track-sort.js', './riff-web-bridge.js', './mobile-web.js', './oauth-callback.html', './oauth-callback.js', './manifest.webmanifest', './assets/hls.min.js', './assets/riff.svg', './assets/icon.png', './assets/icon-512x512.png'];",
   "self.addEventListener('install', function (event) { event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.addAll(SHELL); }).then(function () { return self.skipWaiting(); })); });",
   "self.addEventListener('activate', function (event) { event.waitUntil(caches.keys().then(function (keys) { return Promise.all(keys.filter(function (key) { return key.indexOf('riff-music-shell-') === 0 && key !== CACHE; }).map(function (key) { return caches.delete(key); })); }).then(function () { return self.clients.claim(); })); });",

@@ -3,6 +3,16 @@
   document.documentElement.classList.add('riff-web');
   document.documentElement.lang = 'ru';
 
+  function keepFullAppLayout() {
+    if (!document.body) return;
+    document.body.classList.remove('mini', 'mini-lyrics-on');
+  }
+  keepFullAppLayout();
+  window.addEventListener('resize', keepFullAppLayout, { passive: true });
+  if (document.body && 'MutationObserver' in window) {
+    new MutationObserver(keepFullAppLayout).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
+
   var audio = document.querySelector('audio');
   if (audio) {
     audio.setAttribute('playsinline', '');
