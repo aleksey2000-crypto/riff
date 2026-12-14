@@ -26,6 +26,14 @@ const replaceRequired = (value, search, replacement, label) => {
 let html = fs.readFileSync(path.join(output, 'index.html'), 'utf8');
 html = html.replace('<html lang="en">', '<html lang="ru" class="riff-web">');
 html = replaceRequired(html, '<title>Riff</title>', '<title>Riff Music</title>', 'page title');
+html = replaceRequired(html,
+  '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
+  '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">',
+  'iOS safe-area viewport');
+html = replaceRequired(html,
+  '<audio id="native-audio" crossorigin="anonymous" preload="auto"></audio>',
+  '<audio id="native-audio" crossorigin="anonymous" preload="auto" playsinline webkit-playsinline></audio>',
+  'single inline audio player');
 html = html.replace('</head>', [
   '  <meta name="description" content="Riff Music — музыка, плейлисты, тексты и рекомендации.">',
   '  <meta name="theme-color" content="#0b0b0e">',
@@ -45,7 +53,28 @@ fs.writeFileSync(path.join(output, 'index.html'), html);
 
 for (const name of ['app.js', 'styles.css']) {
   const file = path.join(output, name);
-  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('../../assets/', './assets/'));
+  let contents = fs.readFileSync(file, 'utf8').replaceAll('../../assets/', './assets/');
+  if (name === 'app.js') {
+    contents = replaceRequired(contents,
+      '  function startCrossfadeTailFromCurrent(fadeSec) {\n    if (!el.nativeAudio || !el.nativeAudio.src || el.nativeAudio.paused) return;',
+      '  function startCrossfadeTailFromCurrent(fadeSec) {\n    if (document.documentElement.classList.contains(\'riff-web\')) return;\n    if (!el.nativeAudio || !el.nativeAudio.src || el.nativeAudio.paused) return;',
+      'single-element iOS playback');
+    contents = replaceRequired(contents,
+      '  async function importLocalFiles() {\n    if (!window.electronAPI || !window.electronAPI.importAudioFiles) return;',
+      '  async function importLocalFiles() {\n    if (document.documentElement.classList.contains(\'riff-web\')) return;\n    if (!window.electronAPI || !window.electronAPI.importAudioFiles) return;',
+      'browser local-file metadata scan');
+    const savePattern = /  function saveLastPlaybackState\(\) \{[\s\S]*?\n  \}/;
+    if (!savePattern.test(contents)) throw new Error('Could not prepare playback state persistence.');
+    contents = contents.replace(savePattern, match => match + [
+      '',
+      "  if (document.documentElement.classList.contains('riff-web') && !window.__riffWebPlaybackPersistenceBound) {",
+      '    window.__riffWebPlaybackPersistenceBound = true;',
+      "    window.addEventListener('pagehide', saveLastPlaybackState, { capture: true });",
+      "    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLastPlaybackState(); }, { capture: true });",
+      '  }'
+    ].join('\n'));
+  }
+  fs.writeFileSync(file, contents);
 }
 
 let bridge = fs.readFileSync(bridgeSource, 'utf8');
@@ -145,7 +174,7 @@ fs.writeFileSync(path.join(output, 'manifest.webmanifest'), JSON.stringify({
 }, null, 2));
 fs.writeFileSync(path.join(output, 'sw.js'), [
   "'use strict';",
-  "var CACHE = 'riff-music-shell-v1';",
+  "var CACHE = 'riff-music-shell-v2';",
   "var SHELL = ['./', './index.html', './styles.css', './mobile-web.css', './app.js', './audio.js', './defaults.json', './lyrics-rtl.js', './shapes.js', './track-sort.js', './riff-web-bridge.js', './mobile-web.js', './oauth-callback.html', './oauth-callback.js', './manifest.webmanifest', './assets/hls.min.js', './assets/riff.svg', './assets/icon.png', './assets/icon-512x512.png'];",
   "self.addEventListener('install', function (event) { event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.addAll(SHELL); }).then(function () { return self.skipWaiting(); })); });",
   "self.addEventListener('activate', function (event) { event.waitUntil(caches.keys().then(function (keys) { return Promise.all(keys.filter(function (key) { return key.indexOf('riff-music-shell-') === 0 && key !== CACHE; }).map(function (key) { return caches.delete(key); })); }).then(function () { return self.clients.claim(); })); });",

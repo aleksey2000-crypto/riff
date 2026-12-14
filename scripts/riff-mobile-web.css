@@ -10,6 +10,15 @@ html.riff-web body {
   -webkit-tap-highlight-color: transparent;
 }
 
+html.riff-web * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+html.riff-web :is(input, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 html.riff-web body {
   position: fixed;
   inset: 0;
@@ -42,6 +51,10 @@ html.riff-web #css-editor,
 html.riff-web #nav-local { display: none !important; }
 
 html.riff-web .native-audio { display: none !important; }
+@supports (-webkit-touch-callout: none) {
+  html.riff-web .volume-slider-wrapper,
+  html.riff-web #volume-slider { display: none !important; }
+}
 html.riff-web .player-bar,
 html.riff-web .playbar { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
 html.riff-web :is(.modal-backdrop, .dialog-backdrop, .settings-overlay) { padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
@@ -81,6 +94,43 @@ html.riff-web .riff-cloud-auth-telegram {
   background: linear-gradient(135deg, #ff174d, #ff5275) !important;
 }
 html.riff-web .riff-cloud-auth-divider { color: #98939d !important; }
+
+html.riff-web .riff-ios-install-hint {
+  position: fixed;
+  z-index: 30002;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 16px;
+  color: #f7f4fa;
+  background: rgba(31, 27, 36, .96);
+  box-shadow: 0 12px 36px rgba(0,0,0,.42);
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+html.riff-web .riff-ios-install-hint[hidden] { display: none; }
+html.riff-web .riff-ios-install-hint-text { flex: 1; }
+html.riff-web .riff-ios-install-hint strong { color: #ff7390; }
+html.riff-web .riff-ios-install-hint-close {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: rgba(255,255,255,.1);
+  font-size: 21px;
+  line-height: 1;
+}
 
 @media (max-width: 600px) {
   html.riff-web .sidebar { height: calc(58px + env(safe-area-inset-bottom)); }
