@@ -51,6 +51,23 @@ html.riff-web #css-editor,
 html.riff-web #nav-local { display: none !important; }
 
 html.riff-web .native-audio { display: none !important; }
+/* The desktop renderer mistakes narrow phone viewports for its desktop mini-window. */
+html.riff-web body.mini .app-layout { display: flex !important; }
+html.riff-web body.mini .sidebar { display: flex !important; }
+html.riff-web body.mini .main-content { display: block !important; }
+html.riff-web body.mini .top-nav { display: flex !important; }
+html.riff-web body.mini .playbar {
+  position: fixed !important;
+  inset: auto 0 calc(58px + env(safe-area-inset-bottom)) 0 !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 72px !important;
+  display: flex !important;
+  grid-template-columns: none !important;
+  grid-template-rows: none !important;
+  margin: 0 !important;
+  border-radius: 16px 16px 0 0 !important;
+}
 @supports (-webkit-touch-callout: none) {
   html.riff-web .volume-slider-wrapper,
   html.riff-web #volume-slider { display: none !important; }
