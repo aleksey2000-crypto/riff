@@ -227,4 +227,15 @@ body:has(#handset #rmFull:not([hidden])) .riff-ios-install-hint{display:none}
 @keyframes rmPlayerClose{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(10px) scale(.99)}}
 @keyframes rmPageIn{from{opacity:.45;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){#rmFull.rmOpening,#rmFull.rmClosing,#handset main.rmPageIn{animation-duration:.01ms!important}}
+#handset #rmFull.karaoke:not([hidden]){gap:8px;justify-content:space-evenly}
+#handset #rmFull.karaoke #rmLyrics{position:relative;isolation:isolate;width:min(100%,560px);height:min(34vh,380px);min-height:160px;max-height:380px;flex:1 1 auto;align-self:stretch;margin:0 auto;padding:clamp(14px,4vh,30px) 8px;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;scroll-behavior:smooth;scroll-padding-block:40%;text-align:center;border:1px solid #ffffff12;background:linear-gradient(180deg,#15121cbd,#09090df2);box-shadow:inset 0 1px #ffffff0b,0 18px 45px #0005;scrollbar-width:none}
+#rmLyrics::-webkit-scrollbar{display:none}
+#rmLyrics::before{content:'';position:absolute;inset:-12px;z-index:-1;border-radius:inherit;background:var(--karaoke-cover) center/cover no-repeat;filter:blur(26px);opacity:.2;transform:scale(1.06);pointer-events:none}
+#handset #rmFull #rmLyrics p{position:relative;display:flex;align-items:center;justify-content:center;width:fit-content;max-width:100%;min-height:44px;margin:0 auto 10px;padding:5px 14px;border-radius:14px;color:#e8e5ee;opacity:.34;text-align:center;font-size:clamp(19px,5.2vw,24px);font-weight:750;line-height:1.35;letter-spacing:-.35px;transition:opacity .24s ease,color .24s ease,transform .24s ease,background .24s ease,text-shadow .24s ease;cursor:pointer}
+#handset #rmFull #rmLyrics p.near{opacity:.62;color:#f3edf7}
+#handset #rmFull #rmLyrics p.selected{opacity:1;color:#fff;background:linear-gradient(90deg,transparent,#ff4e851b,transparent);transform:scale(1.025);text-shadow:0 0 24px #ff4f8a55}
+#handset #rmFull #rmLyrics.rmLyricsEmpty{display:grid;width:min(100%,560px);height:auto;min-height:58px;max-height:86px;flex:0 0 auto;align-content:center;justify-items:center;margin:0 auto;padding:12px 16px;box-sizing:border-box;border-radius:16px;border:1px solid #ffffff14;background:#ffffff0a;color:#c8c5d0;font-size:14px;text-align:center}
+#handset #rmFull #rmLyrics.rmLyricsEmpty::before{opacity:.08}
+#handset #rmText[aria-pressed=true]{color:#ff9ab7;background:#ff4e8518}
+@media(prefers-reduced-motion:reduce){#handset #rmFull #rmLyrics{scroll-behavior:auto}#handset #rmFull #rmLyrics p{transition:none}}
 }

@@ -402,7 +402,7 @@ window.riffMobile=function(s,p){
  full.addEventListener('animationend',e=>{if(e.target===full&&e.animationName==='rmPlayerClose'){full.hidden=true;full.classList.remove('rmClosing')}});
  $('#rmGear').onclick=()=>show(3);$('#rmOpen').onclick=()=>{full.classList.remove('rmClosing');full.hidden=false;full.classList.remove('rmOpening');void full.offsetWidth;full.classList.add('rmOpening');update()};$('#rmClose').onclick=closePlayer;
  $('#rmQueue').onclick=()=>{closePlayer();show(4)};
- $('#rmText').onclick=()=>{$('#rmArt').hidden=!$('#rmArt').hidden;lyrics.hidden=!lyrics.hidden;$('#rmText').setAttribute('aria-pressed',String(!lyrics.hidden));active=-2;update()};
+ $('#rmText').onclick=()=>{const opening=lyrics.hidden;lyrics.hidden=!opening;full.classList.toggle('karaoke',opening);const hasLines=!!s.syncedLyrics?.some(line=>line.text?.trim());$('#rmArt').hidden=opening&&hasLines;lyrics.classList.toggle('rmLyricsEmpty',opening&&!hasLines);$('#rmText').setAttribute('aria-pressed',String(opening));$('#rmText').setAttribute('aria-label',opening?'Скрыть текст песни':'Показать текст песни');active=-2;update()};
  $('#rmRepeat').onclick=()=>{window.toggleRepeat();update()};
  $('#rmHeart').onclick=()=>{p.toggleFavoriteTrack(s.currentTrack);update();if(tab===2)show(2)};
  root.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>({play:p.togglePlayPause,next:p.playNext,prev:p.playPrev}[b.dataset.action])());
@@ -416,7 +416,7 @@ window.riffMobile=function(s,p){
    let t=s.currentTrack;bar.hidden=!t;
    const glyph=s.isPlaying?'pause':'play',waveIcon=$('#rmStart i');
    if(waveIcon){const k=s.myWaveActive&&s.handsetMode===mode?glyph:'play';if(waveIcon.dataset.k!==k){waveIcon.dataset.k=k;waveIcon.innerHTML=svg(k)}}if(!t){cur=null;return}
-   if(t!==cur){cur=t;artwork($('#rmOpen img'),t);artwork($('#rmArt'),t);$('#rmOpen span').textContent=$('#rmMeta h2').textContent=label(t);item('small',t.artist,$('#rmOpen span'));$('#rmMeta small').textContent=t.artist}
+   if(t!==cur){cur=t;artwork($('#rmOpen img'),t);artwork($('#rmArt'),t);lyrics.style.setProperty('--karaoke-cover','url('+JSON.stringify(cover(t))+')');$('#rmOpen span').textContent=$('#rmMeta h2').textContent=label(t);item('small',t.artist,$('#rmOpen span'));$('#rmMeta small').textContent=t.artist}
    root.querySelectorAll('[data-action=play]').forEach(b=>{const v=s.isLoadingTrack?'loading':glyph;if(b.dataset.icon!==v){b.dataset.icon=v;b.innerHTML=v==='loading'?'…':svg(v)}});
    const liked=s.favorites.some(f=>p.isSameTrack(f,t));$('#rmMiniLike').setAttribute('aria-pressed',String(liked));
    bar.style.setProperty('--progress',Math.min(100,100*(audio.currentTime||0)/(audio.duration||+t.duration||Infinity))+'%');
@@ -433,8 +433,10 @@ window.riffMobile=function(s,p){
    $('#rmSeed').style.backgroundImage='linear-gradient(#0009,#000e),url('+JSON.stringify(cover(t))+')';
    $('#rmTime span').textContent=time(drag?+seek.value:pos);$('#rmTime span:last-child').textContent=time(dur);seek.style.setProperty('--played',100*(+seek.value)/(dur||1)+'%');
    if(!lyrics.hidden){
-     if(lines!==s.syncedLyrics||!lyrics.childNodes.length){lines=s.syncedLyrics;lyrics.replaceChildren();active=-2;for(let l of lines||[])item('p',l.text,lyrics);if(!lines?.length)lyrics.textContent='Текст пока недоступен'}
-     let i=(lines||[]).reduce((a,l,j)=>l.time>=0&&l.time<=pos?j:a,-1);if(i!==active){lyrics.children[active]?.classList.remove('selected');active=i;let target=lyrics.children[i];if(target){target.classList.add('selected');lyrics.scrollTop=target.offsetTop-lyrics.clientHeight*.4}}
+     if(lines!==s.syncedLyrics||!lyrics.childNodes.length){lines=s.syncedLyrics;lyrics.replaceChildren();active=-2;for(let l of lines||[]){const line=item('p',l.text,lyrics);line.dataset.time=String(Number(l.time)||0);line.tabIndex=0;line.setAttribute('role','button');line.onclick=()=>{const at=Number(line.dataset.time);if(!Number.isFinite(at))return;s._pendingResumeTime=0;audio.currentTime=Math.max(0,at);update()};line.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();line.click()}}}if(!lines?.length){lyrics.textContent='Синхронный текст пока недоступен';lyrics.classList.add('rmLyricsEmpty')}else lyrics.classList.remove('rmLyricsEmpty')}
+     const hasLines=!!lines?.length;$('#rmArt').hidden=hasLines;lyrics.classList.toggle('rmLyricsEmpty',!hasLines);
+     let i=(lines||[]).reduce((a,l,j)=>l.time>=0&&l.time<=pos?j:a,-1);if(i!==active){lyrics.children[active]?.classList.remove('selected','near');lyrics.children[active]?.removeAttribute('aria-current');active=i;let target=lyrics.children[i];if(target){target.classList.add('selected');target.setAttribute('aria-current','true');lyrics.scrollTo({top:Math.max(0,target.offsetTop-lyrics.offsetTop-lyrics.clientHeight*.42),behavior:'smooth'})}}
+     for(let j=0;j<lyrics.children.length;j++)lyrics.children[j].classList.toggle('near',Math.abs(j-i)===1);
    }
    const target=document.getElementById('riff-device-target');if(target?.selectedOptions?.[0])$('#rmOutputName').textContent=target.selectedOptions[0].textContent.replace(/\s*[·•].*$/,'');
  }
