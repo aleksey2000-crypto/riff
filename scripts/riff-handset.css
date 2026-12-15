@@ -150,3 +150,66 @@ body:has(#riff-video-panel) #handset #rmFull #rmArt{height:max(200px,24vh)}
 body:has(#riff-video-panel) #handset #rmFull #rmLyrics{height:15vh}
 body:has(#handset #rmFull:not([hidden])) .riff-ios-install-hint{display:none}
 }
+
+@media(max-width:760px){
+#handset:is([data-page="1"],[data-page="3"],[data-page="7"]) #rmTopbar{display:none}
+#handset .rmTitle,#handset .rmHeading{display:flex;align-items:center;gap:12px}
+#handset .rmTitle h1{flex:1;font-size:32px;font-weight:850;line-height:1.2;margin:19px 0 18px;letter-spacing:-1.15px}
+#handset .rmHeading{justify-content:space-between;margin:23px 0 12px}
+#handset .rmHeading h2{margin:0;font-weight:750;letter-spacing:-.6px}
+#handset .rmHeading button{color:#ffdb45;background:none;padding:0 3px;font-size:14px}
+#handset .rmCircle{border-radius:50%;background:#1b1b1e;width:42px;height:42px;padding:0;justify-content:center}
+#handset .rmCircle svg{width:21px}
+#handset[data-page="7"] h1{font-size:27px}
+#handset[data-page="7"] .rmHeading h2{font-size:18px}
+#handset[data-page="7"] .rmTitle+.rmHeading,#handset[data-page="7"] #rmRows>.rmHeading:first-child{margin-top:3px}
+#handset form:not([hidden]){height:52px;background:#1b1b1d;border-radius:18px;gap:0;padding:0 7px 0 15px;position:sticky;top:0;z-index:3;box-shadow:0 -6px 0 6px #000}
+#handset form input{background:none;border:none;box-shadow:none;outline:none;font:500 16px system-ui;color:#fff;padding:0 8px;height:46px;user-select:text;-webkit-user-select:text}
+#handset form input::-webkit-search-cancel-button{display:none}
+#handset form i,#handset .rmSetting i{display:grid;place-items:center;margin:0;padding:0;color:#99999e}
+#handset form button{padding:0;width:38px;height:38px;justify-content:center;border-radius:50%;background:#ffda35;color:#0b0b0c}
+#handset form svg{width:21px;height:21px}
+#handset form .rmClear{background:none;color:#aaa}
+#handset .rmPills{display:flex;gap:7px;overflow:auto;scrollbar-width:none}
+#handset form:not([hidden])+#rmRows>.rmPills:first-child{margin:17px 0}
+#handset .rmPills button{white-space:nowrap;border-radius:22px;background:#1b1b1e;font-size:14px;max-width:78vw;text-overflow:ellipsis;display:block;overflow:hidden;min-height:38px}
+#handset .rmPills button.active{background:#fafafa;color:#111}
+#handset .rmGenres{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+#handset .rmGenres button{height:clamp(94px,27vw,145px);padding:13px;align-items:flex-start;justify-content:flex-start;position:relative;isolation:isolate;overflow:hidden;border-radius:18px;letter-spacing:-.6px;font-size:clamp(16px,4.7vw,22px);font-weight:800;color:#fff;background:radial-gradient(ellipse at 98% 110%,#fff5,transparent 68%),linear-gradient(125deg,#0004,transparent),var(--tone)}
+#handset .rmDisc{position:absolute;z-index:-1;right:-12%;bottom:-58%;width:77%;height:auto;aspect-ratio:1;border-radius:50%;box-shadow:-5px -6px 18px #0003,inset 0 0 0 2px #fff2;background:radial-gradient(circle,#111 2%,#fffc 2.5%,var(--tone) 4% 31%,#111 32% 34%,transparent 35%),repeating-radial-gradient(circle,#fff1 0 1px,transparent 1.5px 3px),conic-gradient(from 23deg,#101013,#444449 12%,#08080a 20%,#16161a 49%,#444449 62%,#09090c 75%,#101013)}
+#handset .rmGenres button:nth-child(3n) .rmDisc{transform:rotate(84deg);right:-19%;bottom:-46%}
+#handset .rmGenres button:nth-child(3n+1) .rmDisc{transform:rotate(150deg);right:-9%;bottom:-62%}
+#handset .rmArtist img{border-radius:50%}
+#handset .rmProfile{position:relative;isolation:isolate;overflow:hidden;border-radius:25px;text-align:center;background:radial-gradient(ellipse at 52% -25%,#faba405e,transparent 71%),#181819;padding:21px 8px 16px}
+#handset .rmProfile:before{content:'';position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(circle at 50% 24%,transparent 0 13px,#ffda431a 14px,transparent 15px 22px);mask-image:linear-gradient(#000,transparent 71%);-webkit-mask-image:linear-gradient(#000,transparent 71%)}
+#handset .rmAvatar{margin:auto;width:82px;height:82px;display:grid;place-items:center;background:linear-gradient(135deg,#fff2a4,#ffbb19);font-weight:900;font-size:34px;border:3px solid #151515;box-shadow:0 0 0 1.5px #ffd535;color:#111;border-radius:50%;position:relative}
+#handset .rmAvatar img{width:100%;height:100%;object-fit:cover;position:absolute;border-radius:50%}
+#handset .rmProfile h2{font-size:25px;margin:11px 0 0;letter-spacing:-.9px}
+#handset .rmProfile small{color:#b6b5b8;font-weight:500}
+#handset .rmStats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:20px}
+#handset .rmStats button{display:block;color:#fff;font-size:21px;line-height:1.15;background:none;padding:0;border-radius:0;font-weight:800}
+#handset .rmStats button+button{border-left:1px solid #ffffff1c}
+#handset .rmStats small{font-size:clamp(11px,3.2vw,14px);margin-top:4px}
+#handset .rmGroup{border-radius:20px;overflow:hidden;background:#171719}
+#handset .rmProfile+.rmGroup{margin-top:15px}
+#handset .rmSetting{width:100%;min-height:62px;padding:13px 14px;gap:13px;background:transparent;text-align:left;position:relative;letter-spacing:-.25px}
+#handset .rmSetting:not(:first-child):before{content:'';position:absolute;top:0;left:50px;right:0;background:#ffffff10;height:1px}
+#handset .rmSetting>span{flex:1;white-space:normal;line-height:1.28;font-size:16px}
+#handset .rmSetting small,#handset .rmQuality small{margin-top:4px;color:#99999e}
+#handset .rmSetting i:first-child{color:#ffda35}
+#handset .rmSetting i:last-child svg{width:16px}
+#handset .rmSetting.rmDanger,#handset .rmSetting.rmDanger i{color:#ff737a}
+#handset .rmSetting[role=switch] i:last-child{width:44px;height:26px;background:#444448;border-radius:18px;display:flex;padding:3px;box-sizing:border-box;transition:background .15s}
+#handset .rmSetting[role=switch] i:last-child:before{content:'';width:20px;height:20px;background:white;border-radius:50%;transition:transform .15s}
+#handset .rmSetting[aria-checked=true] i:last-child{background:#ffda35}
+#handset .rmSetting[aria-checked=true] i:last-child:before{transform:translateX(18px);background:#101010}
+#handset .rmQuality{padding:16px}
+#handset .rmOptions{margin-top:14px;display:grid;grid-template-columns:repeat(4,1fr);padding:3px;border-radius:14px;background:#09090a}
+#handset .rmOptions button{padding:0;min-height:36px;background:none;color:#aaa;font-size:clamp(11px,3.2vw,14px);justify-content:center;border-radius:11px}
+#handset .rmOptions button[aria-pressed=true]{background:#ffda35;color:#141414}
+#handset.compact #rmRows .rmRow{padding:2px 0;margin:2px 0}
+#handset.compact #rmRows .rmRow img{width:37px;height:37px}
+#handset .rmRow span{min-width:0}
+#handset .rmRow img{flex:none}
+#handset #rmSheet{width:min(88vw,420px);box-sizing:border-box}
+}
