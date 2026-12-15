@@ -18,7 +18,7 @@ window.riffMobile=function(s,p){
  document.body.appendChild(root);
  const $=sel=>root.querySelector(sel),bar=$('#rmBar'),full=$('#rmFull'),list=$('#rmRows'),lyrics=$('#rmLyrics'),seek=$('input[type=range]');
  const tabs=[...root.querySelectorAll('nav button')];
- let tab=0,serial=0,cur,lines,active,drag=false,signature='',waveRefreshPromise=null,waveRenderAfter=false,wasWaveActive=!!s.myWaveActive;
+ let tab=0,serial=0,cur,lines,active,drag=false,signature='',waveRefreshPromise=null,waveRefreshAgain=false,waveRenderAfter=false,wasWaveActive=!!s.myWaveActive;
  const label=t=>t.title||t.name||'Без названия';
  const cover=t=>p.getTrackThumbUrl(t)||t.artwork||'./assets/icon.png';
  function artwork(img,t){
@@ -45,7 +45,7 @@ window.riffMobile=function(s,p){
          if(original&&t._preloadedStreamUrl){original._preloadedStreamUrl=t._preloadedStreamUrl;original._preloadedAt=t._preloadedAt;original._preloadedStreamQuality=t._preloadedStreamQuality;original.resolvedYtId=t.resolvedYtId||original.resolvedYtId}
        }).catch(()=>{})
      }
-     const b=button('',()=>{if(tab===1&&field.value.trim())remember(field.value.trim());p.playTrack(t,q,i,context);bar.hidden=false});
+     const b=button('',()=>{if(tab===1&&field.value.trim())remember(field.value.trim());const leavingWave=s.myWaveActive;p.playTrack(t,q,i,context);wasWaveActive=!!s.myWaveActive;if(leavingWave)refreshWave(tab===0);bar.hidden=false});
      b.className='rmRow';let img=item('img','',b);img.loading='lazy';img.alt='';artwork(img,t);
      let name=item('span',label(t),b);item('small',t.artist||'',name);item('i','▶',b);
    });return q.length
@@ -83,15 +83,20 @@ window.riffMobile=function(s,p){
  function option(text,fn){item('button',text,content).onclick=()=>{sheet.close();fn()}}
  function refreshWave(renderAfter=false){
    waveRenderAfter=waveRenderAfter||renderAfter;
-   if(!waveRefreshPromise){
-     waveRefreshPromise=Promise.resolve().then(()=>p.fetchPersonalVibe?.(true)).catch(()=>false).then(result=>{
+   if(waveRefreshPromise){waveRefreshAgain=true;return waveRefreshPromise}
+   waveRefreshPromise=(async()=>{
+     let result=false,passes=0;
+     do{
+       waveRefreshAgain=false;
+       result=await Promise.resolve().then(()=>p.fetchPersonalVibe?.(true)).catch(()=>false);
        if(s.myWaveActive&&s.handsetMode===0&&s.currentTrack){
          s.queue=[s.currentTrack,...(s.vibeTracks||[]).filter(t=>!p.isSameTrack(t,s.currentTrack))];s.queueIndex=0
        }
-       if(waveRenderAfter&&tab===0)show(0,false,true);
-       return result
-     }).finally(()=>{waveRefreshPromise=null;waveRenderAfter=false})
-   }
+       passes++
+     }while(waveRefreshAgain&&passes<2);
+     if(waveRenderAfter&&tab===0)show(0,false,true);
+     return result
+   })().finally(()=>{waveRefreshPromise=null;waveRefreshAgain=false;waveRenderAfter=false});
    return waveRefreshPromise
  }
  $('#rmOutput').onclick=async()=>{
@@ -109,8 +114,8 @@ window.riffMobile=function(s,p){
    const t=s.currentTrack, text=[t.artist,label(t)].filter(Boolean).join(' — '),url=/^https:\/\/(music\.)?(www\.)?youtube\.com\//.test(t.url)?t.url:undefined;
    try{if(navigator.share)await navigator.share({text,url});else{await navigator.clipboard.writeText(url||text);menu('Скопировано')}}catch(e){if(e.name!=='AbortError')menu(text)}
  };
- $('#rmMore').onclick=()=>{menu(label(s.currentTrack));option('Найти исполнителя',()=>{full.hidden=true;find(s.currentTrack.artist||'')});option('Очередь',()=>$('#rmQueue').click());option('Настройки',()=>{full.hidden=true;show(7)})};
- $('#rmSeed').onclick=()=>{const t=s.currentTrack;full.hidden=true;s.myWaveActive=true;s.handsetMode=0;p.playTrack(t,[t,...s.vibeTracks.filter(x=>!p.isSameTrack(x,t))],0)};
+ $('#rmMore').onclick=()=>{menu(label(s.currentTrack));option('Найти исполнителя',()=>{closePlayer();find(s.currentTrack.artist||'')});option('Очередь',()=>$('#rmQueue').click());option('Настройки',()=>{closePlayer();show(7)})};
+ $('#rmSeed').onclick=()=>{const t=s.currentTrack;closePlayer();s.myWaveActive=true;s.handsetMode=0;refreshWave(false);p.playTrack(t,[t,...s.vibeTracks.filter(x=>!p.isSameTrack(x,t))],0)};
  const names=tabs.map(b=>b.textContent);
  tabs.forEach((b,i)=>{b.setAttribute('aria-label',names[i]);b.innerHTML=svg(['music','search','heart','user'][i])});
  $('#rmFind').innerHTML=svg('search');$('#rmFind').onclick=()=>{show(1);$('form input').focus()};
@@ -218,7 +223,7 @@ window.riffMobile=function(s,p){
        let b=item('button','',ribbon);
        item('small',filter===1?'По исполнителю':filter===2?'Из истории':'На основе твоей музыки',b);
        const name=item('span','',b);name.innerHTML=svg('play');name.append(title);
-       b.onclick=()=>{s.myWaveActive=false;p.playTrack(q[0],q,0,'playlist')};
+       b.onclick=()=>{const leavingWave=s.myWaveActive;s.myWaveActive=false;p.playTrack(q[0],q,0,'playlist');wasWaveActive=false;if(leavingWave)refreshWave(tab===0)};
      }
    };
    if(!pools[filter].length)filter=0;
@@ -380,7 +385,7 @@ window.riffMobile=function(s,p){
    cancelAnimationFrame(frame);
    root.classList.toggle('home',n===0);root.classList.toggle('charts',n===5);root.classList.remove('scrolled');
    $('h1').hidden=n===0;
-   tab=n;let id=++serial;list.replaceChildren();$('main').scrollTop=0;$('form').hidden=n!==1;
+   tab=n;let id=++serial;list.replaceChildren();main.classList.remove('rmPageIn');void main.offsetWidth;main.classList.add('rmPageIn');$('main').scrollTop=0;$('form').hidden=n!==1;
    tabs.forEach((b,i)=>b.classList.toggle('selected',n===i));$('h1').textContent=names[n]||'Очередь';
    if(n===0){home();if(!skipWaveRefresh)refreshWave(true)}
    else if(n===7){$('h1').textContent='Настройки';tabs[3].classList.add('selected');preferences()}
@@ -393,8 +398,10 @@ window.riffMobile=function(s,p){
  }
  const back=document.createElement('button');back.id='rmBack';back.hidden=true;back.textContent='↩ Мобильный вид';back.onclick=()=>{root.hidden=false;back.hidden=true};document.body.appendChild(back);
  tabs.forEach((b,i)=>b.onclick=()=>{if(i===1&&tab===1)field.focus();else show(i)});$('form').onsubmit=e=>{e.preventDefault();field.blur();searchTab=0;show(1,true)};
- $('#rmGear').onclick=()=>show(3);$('#rmOpen').onclick=()=>{full.hidden=false;update()};$('#rmClose').onclick=()=>full.hidden=true;
- $('#rmQueue').onclick=()=>{full.hidden=true;show(4)};
+ const closePlayer=()=>{if(!full.hidden){full.classList.remove('rmOpening');full.classList.add('rmClosing')}};
+ full.addEventListener('animationend',e=>{if(e.target===full&&e.animationName==='rmPlayerClose'){full.hidden=true;full.classList.remove('rmClosing')}});
+ $('#rmGear').onclick=()=>show(3);$('#rmOpen').onclick=()=>{full.classList.remove('rmClosing');full.hidden=false;full.classList.remove('rmOpening');void full.offsetWidth;full.classList.add('rmOpening');update()};$('#rmClose').onclick=closePlayer;
+ $('#rmQueue').onclick=()=>{closePlayer();show(4)};
  $('#rmText').onclick=()=>{$('#rmArt').hidden=!$('#rmArt').hidden;lyrics.hidden=!lyrics.hidden;$('#rmText').setAttribute('aria-pressed',String(!lyrics.hidden));active=-2;update()};
  $('#rmRepeat').onclick=()=>{window.toggleRepeat();update()};
  $('#rmHeart').onclick=()=>{p.toggleFavoriteTrack(s.currentTrack);update();if(tab===2)show(2)};

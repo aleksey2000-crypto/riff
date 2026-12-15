@@ -38539,6 +38539,16 @@ function bindCoverHoldZoom(wrapEl) {
 
     try {
       const profile = await computeTasteProfile();
+      const avoid = getWaveAvoid();
+      if (isRefresh) {
+        for (const oldTrack of state.vibeTracks || []) {
+          if (oldTrack?.id) avoid.ids.push(oldTrack.id);
+          const oldKey = oldTrack?.artist && oldTrack?.title ? getTrackNormalizedKey(oldTrack.artist, oldTrack.title) : '';
+          if (oldKey) avoid.keys.push(oldKey);
+        }
+        avoid.ids = [...new Set(avoid.ids)];
+        avoid.keys = [...new Set(avoid.keys)];
+      }
       const vibePayload = {
         history: (state.history || []).slice(0, 30),
         favorites: (state.favorites || []).slice(0, 25),
@@ -38546,7 +38556,7 @@ function bindCoverHoldZoom(wrapEl) {
         limit: 10,
         clientProfile: profile,
         seeds: profile.seeds,
-        avoid: getWaveAvoid()
+        avoid
       };
       if (isRefresh) {
         vibePayload.refresh = true;
