@@ -5,12 +5,12 @@ html.riff-web .riff-cloud-auth-card{width:min(440px,100%)!important;max-width:10
 html.riff-web .riff-cloud-auth-card{padding:20px;gap:10px;margin:auto}
 html.riff-web input{font-size:16px}
 #rmBack:not([hidden]){display:block!important;position:fixed;right:12px;bottom:156px;background:#27304c;color:white;padding:12px;border-radius:22px;z-index:4550}
-#handset:not([hidden]),#rmFull:not([hidden]){display:flex!important;flex-direction:column;position:fixed;inset:0;z-index:4500;background:radial-gradient(ellipse at 76% -10%,#243351,transparent 48%),#0b0c11;color:#f6f7ff;padding:max(12px,env(safe-area-inset-top)) 16px max(8px,env(safe-area-inset-bottom));font:16px system-ui;box-sizing:border-box;text-align:left}
+#handset:not([hidden]),#rmFull:not([hidden]){display:flex!important;flex-direction:column;position:fixed;inset:0;z-index:4500;background:radial-gradient(ellipse at 76% -10%,#243351,transparent 48%),#0b0c11;color:#f6f7ff;padding:max(12px,env(safe-area-inset-top)) 16px max(8px,env(safe-area-inset-bottom));font:16px system-ui,-apple-system,"Segoe UI",Arial,sans-serif;box-sizing:border-box;text-align:left}
 #handset header,#handset nav,#handset form,#rmBar,#handset button,.rmControls{display:flex;align-items:center;gap:10px;flex-shrink:0}
 #handset header{font-size:24px;font-weight:850;letter-spacing:-1px}
 #handset header img{width:38px;height:38px;border-radius:50%}
 #handset header button:last-child,#rmHeart{margin-left:auto}
-#handset button{min-height:44px;min-width:40px;justify-content:center;border:0;cursor:pointer;background:#ffffff0e;color:inherit;font:600 15px system-ui;border-radius:15px;padding:8px 12px}
+#handset button{min-height:44px;min-width:40px;justify-content:center;border:0;cursor:pointer;background:#ffffff0e;color:inherit;font:600 15px system-ui,-apple-system,"Segoe UI",Arial,sans-serif;border-radius:15px;padding:8px 12px}
 #handset button:active{opacity:.7}
 #handset main,#rmLyrics{flex:1;overflow:auto;overscroll-behavior:none;min-height:0;padding-bottom:16px}
 #handset h1{font-size:30px;letter-spacing:-1px;margin:18px 0}
@@ -23,7 +23,7 @@ html.riff-web input{font-size:16px}
 #handset button img{width:48px;height:48px;border-radius:10px;object-fit:cover}
 #handset button span,#handset small,#handset h2{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.45}
 #handset small{font-weight:400;font-size:13px}
-#handset i{margin-left:auto;font:12px system-ui;color:#b7caff;padding-right:10px}
+#handset i{margin-left:auto;font:12px system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#b7caff;padding-right:10px}
 #handset nav{gap:0;justify-content:space-between;padding:6px 0 0}
 #handset nav button{background:none;padding:5px;font-size:clamp(11px,3.3vw,15px);color:#9299af}
 #handset .selected{color:#b4dfff;background:#213048}
@@ -33,7 +33,7 @@ html.riff-web input{font-size:16px}
 #rmFull header{justify-content:space-between;letter-spacing:0;font-size:15px}
 #rmFull header button{margin:0}
 #rmArt,#rmLyrics{width:min(88vw,46vh);height:min(88vw,46vh);border-radius:22px;object-fit:cover;align-self:center;flex:none;position:relative}
-#rmLyrics p{font:bold 22px system-ui;padding:8px;border-radius:10px}
+#rmLyrics p{font:bold 22px system-ui,-apple-system,"Segoe UI",Arial,sans-serif;padding:8px;border-radius:10px}
 #rmHeart{float:right;font-size:26px}
 #rmMeta h2{margin:0;font-size:24px}
 #rmFull input{width:100%;accent-color:#b4dfff}
@@ -56,3 +56,60 @@ body:has(#riff-video-panel) #rmLyrics{margin-top:max(200px,24vh);height:18vh;wid
 }
 #handset #rmText,#handset #rmRepeat{height:44px;width:auto;font-size:15px;border-radius:15px;background:#ffffff12;color:white}
 #handset #rmRepeat.selected{background:#dae6ff;color:#10131e}
+@media(max-width:760px){
+#handset:not([hidden]){padding:env(safe-area-inset-top) 10px max(4px,env(safe-area-inset-bottom));background:#000;color:#f6f5f7}
+#handset #rmTopbar{height:56px;justify-content:space-between;background:black;gap:0}
+#rmTopbar strong{color:#ffd126;font-size:22px;font-weight:900;letter-spacing:-1.1px}
+#rmTopbar strong svg{vertical-align:-4px}
+#handset #rmTopbar button,#handset #rmBar button,#handset .rmPair button{background:transparent;padding:0;margin:0}
+#handset #rmTopbar img{width:31px;height:31px;border-radius:50%;filter:grayscale(1) brightness(2.3);border:1px solid #333}
+#rmTopbar>div,.scrolled #rmTopbar strong,.charts #rmTopbar strong{display:none}
+.scrolled #rmTopbar>div,.charts #rmTopbar>div{display:flex;gap:4px}
+#handset #rmTopbar div button,#handset .rmMix button{border-radius:30px;padding:0 16px;color:#949494;font-weight:600;min-height:39px;white-space:nowrap;background:none}
+#handset.scrolled #rmFor,#handset.charts #rmTop,#handset .rmMix button.selected{color:white;background:#181818}
+#handset main{margin:0 -10px;padding:0 12px 26px;scrollbar-width:none}
+#handset .rmHero{position:relative;isolation:isolate;height:clamp(325px,59vh,660px);height:clamp(315px,59dvh,660px);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding-top:19%;box-sizing:border-box;margin:0 -12px;overflow:hidden}
+#handset canvas{display:block;position:absolute;top:60%;left:50%;width:min(127vw,72vh);height:min(130vw,68vh);transform:translate(-50%,-50%);z-index:-1;filter:blur(5px);-webkit-mask-image:linear-gradient(transparent,#000 18%,#000 78%,transparent 96%);pointer-events:none}
+#handset #rmStart{background:none;font:950 clamp(32px,10vw,54px)/1.1 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;letter-spacing:-1.6px;color:#fffffff2;gap:10px;text-shadow:0 3px 20px #09003150}
+#rmStart i,#handset .rmPair i{display:grid;place-items:center;padding:0;margin:0;color:inherit}
+#handset #rmStart svg{width:clamp(27px,8vw,44px);height:clamp(27px,8vw,44px)}
+#handset #rmChoose{border-radius:30px;background:#ffffff18;backdrop-filter:blur(10px);font-size:15px;min-height:40px;padding:0 17px}
+#rmChoose svg{width:17px}
+#handset .rmHero small{color:#fffd;cursor:pointer}
+.rmHero small:empty{display:none!important}
+.rmHero>div{position:absolute;top:50%;transform:translateY(-30%);padding:8px;background:#17161afa;border-radius:24px;box-shadow:0 8px 40px #0009;min-width:195px}
+#handset .rmHero>div button{width:100%;background:none}
+#handset .rmHero>div button:active{background:#333}
+.rmRail,.rmMix,.rmRibbon{display:flex;align-items:center;gap:10px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;margin-inline:-12px;padding:0 12px}
+#handset .rmRail button{flex:none;scroll-snap-align:center;background:#161616;border-radius:40px;padding:9px 18px;width:77vw;max-width:365px;justify-content:flex-start;text-align:left;gap:10px}
+#handset .rmRail img,#handset .rmRail i{width:42px;height:42px;border-radius:50%;margin:0;display:grid;place-items:center;background:#303034;flex-shrink:0;padding:0}
+#handset .rmRail img+img{margin-left:-25px;box-shadow:0 0 0 2px #161616}
+#handset .rmRail span{font-size:21px;font-weight:850;letter-spacing:-.6px;line-height:1.15}
+#handset .rmRail small,#handset .rmPair small,#handset #rmBar small{font-size:14px;color:#999;font-weight:500;letter-spacing:0}
+.rmPair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:23px 0 30px}
+#handset .rmPair button{min-width:0;text-align:left;justify-content:flex-start;gap:14px}
+#handset .rmPair img,#handset .rmPair i{width:clamp(42px,15vw,70px);height:clamp(42px,15vw,70px);flex:none;border-radius:6px;background:linear-gradient(145deg,#3e3953,#14131b);box-shadow:4px -4px #222,8px -8px #111}
+#handset .rmPair span{white-space:normal;font-size:16px;line-height:1.25}
+#handset .rmPair small{margin-top:4px}
+#handset .rmMix{gap:1px}
+#handset .rmMix h2{flex:none;font-size:24px;letter-spacing:-.9px;margin:0 12px 0 0}
+#handset .rmRibbon{padding-block:14px}
+#handset .rmRibbon button{min-width:100%;flex-direction:column;gap:0;min-height:80px;border-radius:17px;background:radial-gradient(ellipse at 70% 120%,#8adf71aa,transparent 55%),repeating-radial-gradient(ellipse at 0 80%,transparent 0 20px,#fff1 22px 47px),linear-gradient(120deg,#158052,#339956,#267746);scroll-snap-align:center}
+#handset .rmRibbon small{color:#efffee;font-size:14px}
+#handset .rmRibbon span{font-size:21px;max-width:100%;font-weight:850;letter-spacing:-.5px}
+.rmRibbon svg{width:18px;vertical-align:middle}
+#handset #rmBar{position:relative;margin:0 -4px;background:#24211f;padding:5px 9px;border-radius:14px;gap:6px;overflow:hidden;box-shadow:0 -16px 25px #000b}
+#rmBar:after{content:"";position:absolute;bottom:0;left:0;width:var(--progress);height:2px;background:#ffda57}
+#handset #rmBar #rmOpen{justify-content:flex-start;gap:9px;padding:0}
+#handset #rmBar img{width:42px;height:42px;border-radius:5px}
+#handset #rmBar span{font-size:16px}
+#rmMiniLike[aria-pressed=true] svg{fill:#ffcb21;color:#ffcb21}
+#handset nav{padding:5px 8px 0}
+#handset nav button{width:50px;color:#858585;border-radius:0}
+#handset nav button.selected{background:none;color:white}
+#handset nav svg{width:26px;height:26px}
+#handset nav button.selected:first-child svg{fill:white}
+#handset .rmControls:last-child{gap:12px}
+#handset .rmControls:last-child button{flex-shrink:0}
+@media(max-height:680px){#handset .rmHero{height:52dvh}#handset #rmTopbar{height:48px}}
+}
