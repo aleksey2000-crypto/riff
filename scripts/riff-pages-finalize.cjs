@@ -70,6 +70,14 @@ edit('index.html',s=>s.replaceAll('1215a','1215c'))
 edit('app.js',s=>s.replace("(context === 'search' || context === 'history' || context === 'favorites');","(!queueList?.length && (context === 'search' || context === 'history'));"))
 edit('defaults.json',s=>JSON.stringify({...JSON.parse(s),riff_repeat:'0',riff_shuffle:'0'}))
 edit('app.js',s=>s.replace("isRepeat: localStorage.getItem('riff_repeat') === '1',","isRepeat: localStorage.getItem('riff_repeat_web') === '1',").replace("localStorage.setItem('riff_repeat', state.isRepeat","localStorage.setItem('riff_repeat_web', state.isRepeat"))
+edit('app.js',s=>s.replace(/const listenersStr = track\.listenersText \|\| .*?;/,"const listenersStr = track.listenersText;").replace('if (isSpTrend) {','if (isSpTrend && track.listenersText) {')
+)
+edit('index.html',s=>s.replace('<span data-i18n>Trending now</span>','<span>На основе твоей музыки</span>').replaceAll('1215c','1215d'))
+edit('riff-web-bridge.js',s=>s.replace('body: JSON.stringify({ changes: changes.slice(i, i + 100) })',"body: JSON.stringify({ changes: changes.slice(i, i + 100) },(key,value)=>key.startsWith('_preloaded')?undefined:value)"))
+for (const [file,markers] of Object.entries({'app.js':['connectVideoClock(run)','window.riffMobile?.(state','if (isSpTrend && track.listenersText)','riff_repeat_web'],'riff-web-bridge.js':["set('riffClient','pages')",'new URL(data[k],API_ORIGIN)'],'mobile-web.js':['window.riffMobile=function']})){
+ const body=fs.readFileSync(base+file,'utf8')
+ for(const m of markers)if(!body.includes(m))throw Error('Pages hook missing: '+m)
+}
 const hash=require('crypto').createHash('sha256')
 for(const f of fs.readdirSync(base))if(fs.statSync(base+f).isFile())hash.update(fs.readFileSync(base+f))
 edit('sw.js',s=>s.split("self.addEventListener('fetch'")[0].replace('shell-v4','shell-'+hash.digest('hex').slice(0,12)).replace('cache.addAll(SHELL)',"cache.addAll(SHELL.map(p=>new Request(p,{cache:'reload'})))")+
