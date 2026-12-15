@@ -9,7 +9,7 @@ window.riffMobile=function(s,p){
  <section id="rmFull" hidden><header><button id="rmClose" aria-label="Свернуть">⌄</button>Сейчас играет<button id="rmQueue" aria-label="Очередь">☷</button></header>
  <img id="rmArt" alt=""><div id="rmLyrics" hidden></div><div id="rmMeta"><button id="rmHeart">♡</button><h2></h2><small></small></div>
  <input type="range" aria-label="Перемотка" min="0" step=".1" value="0"><small id="rmTime"></small>
- <div class="rmControls"><button data-action="prev">⏮</button><button data-action="play"></button><button data-action="next">⏭</button></div><button id="rmText">Текст песни</button></section>`;
+ <div class="rmControls"><button data-action="prev">⏮</button><button data-action="play"></button><button data-action="next">⏭</button></div><div class="rmControls"><button id="rmText">Текст песни</button><button id="rmRepeat" aria-label="Повторять трек">↻</button></div></section>`;
  document.body.appendChild(root);
  const $=sel=>root.querySelector(sel),bar=$('#rmBar'),full=$('#rmFull'),list=$('#rmRows'),lyrics=$('#rmLyrics'),seek=$('input[type=range]');
  const tabs=[...root.querySelectorAll('nav button')];
@@ -40,7 +40,7 @@ window.riffMobile=function(s,p){
        else wave.textContent='Нет подборки · Повторить'
      });wave.className='rmWave';
      item('h2','Для тебя');
-     if(!tracks((s.vibeTracks.length?s.vibeTracks:s.history?.length?s.history:s.favorites||[]).slice(0,15),'playlist'))item('p',window.__riffMusicReady?'Добавь любимые треки, чтобы настроить волну.':'Подключаем медиатеку…');
+     if(!tracks((s.vibeTracks.length?s.vibeTracks:s.favorites?.length?s.favorites:s.history||[]).slice(0,15),'playlist'))item('p',window.__riffMusicReady==='error'?'Не удалось загрузить медиатеку. Повтори синхронизацию в профиле.':window.__riffMusicReady?'Добавь любимые треки, чтобы настроить волну.':'Подключаем медиатеку…');
      if(s.history?.length){item('h2','Недавно слушали');tracks(s.history.slice(0,10),'history')}
      button('Чарт треков',async()=>{try{const rows=await get('top-chart?country=ru');if(id===serial){list.replaceChildren();$('h1').textContent='Чарт треков';tracks(rows,'chart')}}catch{if(id===serial)item('p','Чарт сейчас недоступен')}});
    }else if(n===1){
@@ -60,6 +60,7 @@ window.riffMobile=function(s,p){
  $('#rmGear').onclick=()=>show(3);$('#rmOpen').onclick=()=>{full.hidden=false;update()};$('#rmClose').onclick=()=>full.hidden=true;
  $('#rmQueue').onclick=()=>{full.hidden=true;show(4)};
  $('#rmText').onclick=()=>{$('#rmArt').hidden=!$('#rmArt').hidden;lyrics.hidden=!lyrics.hidden;$('#rmText').textContent=lyrics.hidden?'Текст песни':'Обложка';active=-2;update()};
+ $('#rmRepeat').onclick=()=>{window.toggleRepeat();update()};
  $('#rmHeart').onclick=()=>{p.toggleFavoriteTrack(s.currentTrack);update();if(tab===2)show(2)};
  root.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>({play:p.togglePlayPause,next:p.playNext,prev:p.playPrev}[b.dataset.action])());
  const time=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
@@ -69,6 +70,8 @@ window.riffMobile=function(s,p){
    if(t!==cur){cur=t;$('#rmOpen img').src=$('#rmArt').src=cover(t);$('#rmOpen span').textContent=$('#rmMeta h2').textContent=label(t);item('small',t.artist,$('#rmOpen span'));$('#rmMeta small').textContent=t.artist}
    root.querySelectorAll('[data-action=play]').forEach(b=>{const v=s.isLoadingTrack?'…':s.isPlaying?'Ⅱ':'▶';if(b.textContent!==v)b.textContent=v});
    if(full.hidden)return;
+   $('#rmRepeat').classList.toggle('selected',s.isRepeat);
+   $('#rmRepeat').setAttribute('aria-pressed',String(s.isRepeat));
    $('#rmHeart').textContent=s.favorites.some(f=>p.isSameTrack(f,t))?'♥':'♡';
    let dur=Number.isFinite(audio.duration)?audio.duration:+t.duration||0,pos=s._pendingResumeTime||audio.currentTime||0;
    if(!drag){seek.max=dur;seek.value=pos}$('#rmTime').textContent=time(pos)+'   /   '+time(dur);

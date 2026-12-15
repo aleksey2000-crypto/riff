@@ -46,3 +46,13 @@ html.riff-web .riff-ios-install-hint{bottom:calc(125px + env(safe-area-inset-bot
 html.riff-web #tools-install-modal{display:none!important}
 @media(max-width:760px){body:has(#handset:not([hidden])) :is(#playbar,.sidebar,.app-layout,.top-nav){display:none!important}}
 @media(max-width:760px){.riff-music-settings-nudge{display:none!important}}
+#riff-video-panel{position:fixed;right:22px;bottom:140px;width:360px;height:204px;border-radius:14px;background:#121212;color:white;z-index:5001;overflow:hidden}
+@media(max-width:760px){
+#riff-video-panel{top:calc(65px + env(safe-area-inset-top));left:5vw;width:90vw;height:max(200px,24vh);bottom:auto}
+body:has(#riff-video-panel) #handset>main{margin-top:calc(max(200px,24vh) + 10px)}
+body:has(#riff-video-panel) #rmFull:not([hidden]){justify-content:flex-start}
+body:has(#riff-video-panel) #rmArt{height:max(200px,24vh);visibility:hidden}
+body:has(#riff-video-panel) #rmLyrics{margin-top:max(200px,24vh);height:18vh;width:100%}
+}
+#handset #rmText,#handset #rmRepeat{height:44px;width:auto;font-size:15px;border-radius:15px;background:#ffffff12;color:white}
+#handset #rmRepeat.selected{background:#dae6ff;color:#10131e}
