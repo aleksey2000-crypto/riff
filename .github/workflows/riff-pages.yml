@@ -7,7 +7,7 @@ on:
       - 'src/renderer/**'
       - 'assets/**'
       - 'scripts/build-riff-pages.cjs'
-      - 'scripts/riff-mobile-web.css'
+      - 'scripts/riff-*'
       - 'scripts/riff-mobile-web.js'
       - 'scripts/riff-oauth-callback.*'
       - '.github/workflows/riff-pages.yml'
