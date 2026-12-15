@@ -113,3 +113,40 @@ body:has(#riff-video-panel) #rmLyrics{margin-top:max(200px,24vh);height:18vh;wid
 #handset .rmControls:last-child button{flex-shrink:0}
 @media(max-height:680px){#handset .rmHero{height:52dvh}#handset #rmTopbar{height:48px}}
 }
+@media(max-width:760px){
+#handset #rmFull:not([hidden]){background:#000;color:white;padding:max(5px,env(safe-area-inset-top)) 8vw max(6px,env(safe-area-inset-bottom));justify-content:space-between;gap:8px;overflow-y:auto}
+#rmFull>*{flex:none}
+#handset #rmFull button{padding:0;background:none;color:#a9aaae;min-width:0;width:44px;height:44px;margin:0;border:0}
+#handset #rmFull header{margin:0 -6vw;gap:0;display:grid;grid-template-columns:44px 1fr 44px 44px}
+#rmSource{text-align:center;padding-left:44px;white-space:nowrap;font-weight:600}
+#handset #rmFull #rmArt,#handset #rmFull #rmLyrics{width:min(76vw,36dvh);height:min(76vw,36dvh);border-radius:14px}
+#handset #rmFull #rmLyrics{width:86vw;text-align:left}
+#rmFull #rmMeta,#rmTransport,#rmTools{display:flex;align-items:center;justify-content:space-between}
+#rmMeta{margin-right:-3vw}
+#rmMeta>div{flex:1;min-width:0}
+#handset #rmMeta h2{font-size:clamp(19px,5.5vw,25px);font-weight:750;line-height:1.2}
+#handset #rmMeta small{font-size:17px;color:#a6a6a8;font-weight:500}
+#handset #rmMore svg{stroke-width:4.5}
+#rmFull #rmSeek input{appearance:none;-webkit-appearance:none;height:24px;display:block;background:linear-gradient(to right,white var(--played),#444 var(--played)) center/100% 2px no-repeat;margin:0;padding:0;border:none}
+#rmSeek input::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;background:#fff}
+#handset #rmTime{display:flex;justify-content:space-between;color:#aaa;font-size:14px;margin-top:-5px;font-variant-numeric:tabular-nums}
+#rmTransport{margin:0 -3vw}
+#handset #rmTransport button[data-action]{color:white}
+#handset #rmTransport button[data-action=play]{border-radius:50%;width:clamp(54px,18vw,72px);height:clamp(54px,18vw,72px);background:#fff500;color:black}
+#rmTransport button[data-action] svg{width:27px;height:27px}
+#handset #rmTools button{background:#191919;width:24%;height:clamp(44px,6.5dvh,53px);border-radius:40px}
+#handset #rmFull button[aria-pressed=true]{color:#fff500}
+#rmHeart[aria-pressed=true] svg{fill:currentColor}
+#handset #rmFull #rmSeed{background-size:cover;background-position:center;width:100%;border-radius:18px;height:66px;flex-direction:column;gap:0;color:white}
+#rmSeed{overflow:hidden;position:relative;isolation:isolate}
+#rmSeed:after{content:"";position:absolute;inset:-16px;background:inherit;filter:blur(12px);z-index:-1}
+#rmSeed small{color:#ddd}
+#rmSeed strong{max-width:90%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:19px}
+#rmSeed strong:before{content:'';display:inline-block;border:7px solid transparent;border-left:11px solid white;border-right:0;margin-right:6px}
+#rmSheet{background:#171717;color:white;margin:auto;border:0;border-radius:24px;padding:18px;width:min(88vw,420px);max-height:75dvh}
+#rmSheet::backdrop{background:#000b}
+#handset #rmSheet button{width:100%;color:white;background:#252525;margin-top:8px}
+body:has(#riff-video-panel) #handset #rmFull #rmArt{height:max(200px,24vh)}
+body:has(#riff-video-panel) #handset #rmFull #rmLyrics{height:15vh}
+body:has(#handset #rmFull:not([hidden])) .riff-ios-install-hint{display:none}
+}

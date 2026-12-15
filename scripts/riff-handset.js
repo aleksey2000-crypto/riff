@@ -6,10 +6,14 @@ window.riffMobile=function(s,p){
  <main><h1></h1><form hidden><input type="search" placeholder="Трек или исполнитель" required maxlength="120"><button>Найти</button></form><section id="rmRows"></section></main>
  <div id="rmBar" hidden><button id="rmOpen"><img alt=""><span></span></button><button id="rmMiniLike" aria-label="Мне нравится"></button><button data-action="play" aria-label="Воспроизведение"></button></div>
  <nav><button>Главная</button><button>Поиск</button><button>Медиатека</button><button>Профиль</button></nav>
- <section id="rmFull" hidden><header><button id="rmClose" aria-label="Свернуть">⌄</button>Сейчас играет<button id="rmQueue" aria-label="Очередь">☷</button></header>
- <img id="rmArt" alt=""><div id="rmLyrics" hidden></div><div id="rmMeta"><button id="rmHeart">♡</button><h2></h2><small></small></div>
- <input type="range" aria-label="Перемотка" min="0" step=".1" value="0"><small id="rmTime"></small>
- <div class="rmControls"><button data-action="prev">⏮</button><button data-action="play"></button><button data-action="next">⏭</button></div><div class="rmControls"><button id="rmText">Текст песни</button><button id="rmRepeat" aria-label="Повторять трек">↻</button></div></section>`;
+ <section id="rmFull" hidden><header><button id="rmClose" aria-label="Свернуть"></button><b id="rmSource"></b><button id="rmDevices" aria-label="Устройства"></button><button id="rmQueue" aria-label="Очередь"></button></header>
+ <img id="rmArt" alt=""><div id="rmLyrics" hidden></div>
+ <div id="rmMeta"><div><h2></h2><small></small></div><button id="rmShare" aria-label="Поделиться"></button><button id="rmMore" aria-label="Ещё"></button></div>
+ <div id="rmSeek"><input type="range" aria-label="Перемотка" min="0" step=".1" value="0"><small id="rmTime"><span></span><span></span></small></div>
+ <div id="rmTransport"><button id="rmBan" aria-label="Не нравится"></button><button data-action="prev" aria-label="Предыдущий"></button><button data-action="play" aria-label="Воспроизведение"></button><button data-action="next" aria-label="Следующий"></button><button id="rmHeart" aria-label="Мне нравится"></button></div>
+ <div id="rmTools"><button id="rmRepeat" aria-label="Повторять трек"></button><button id="rmText" aria-label="Текст песни"></button><button id="rmSave" aria-label="Добавить в медиатеку"></button></div>
+ <button id="rmSeed"><small></small><strong></strong></button>
+ <dialog id="rmSheet"><section></section><button>Закрыть</button></dialog></section>`;
  document.body.appendChild(root);
  const $=sel=>root.querySelector(sel),bar=$('#rmBar'),full=$('#rmFull'),list=$('#rmRows'),lyrics=$('#rmLyrics'),seek=$('input[type=range]');
  const tabs=[...root.querySelectorAll('nav button')];
@@ -40,6 +44,15 @@ window.riffMobile=function(s,p){
    if(!r.ok)throw Error();return (await r.json()).tracks||[];
  }
  const icons={
+ rmClose:'M4 8l8 8 8-8',rmDevices:'M9 16H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16M6 20h3M18 12c-6-5-9 3 0 9 9-6 6-14 0-9Z',
+ rmQueue:'M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1',
+ rmShare:'M12 15V2m-5 5 5-5 5 5M4 13v6q0 2 2 2h12q2 0 2-2v-6',
+ rmMore:'M12 4v.1M12 12v.1M12 20v.1',
+ rmBan:'M3 3l18 18M11 6q6-6 9 0 2 3-1 6M5 6q-4 4 1 9l6 6 4-5',
+ prev:'M4 3h2v18H4zM20 3v18L7 12z',next:'M18 3h2v18h-2zM4 3v18l13-9z',
+ rmRepeat:'M3 15V8a3 3 0 0 1 3-3h10m-3-3 3 3-3 3M21 9v7a3 3 0 0 1-3 3H8m3-3-3 3 3 3',
+ rmText:'M3 4h11M8.5 4v12M13 9h8M13 14h8M8 19h13',
+ check:'M4 12l6 6L20 5',plus:'M12 4v16M4 12h16',
   music:'M9 17V5l12-3v12M9 8l12-3M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0M21 14a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0',
   search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',
   heart:'M12 20.5 3.6 12A5.8 5.8 0 0 1 12 4.6 5.8 5.8 0 0 1 20.4 12Z',
@@ -48,7 +61,30 @@ window.riffMobile=function(s,p){
   clock:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0M12 6v6l4 2',
   adjust:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0'
  };
- const svg=k=>'<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="'+(['play','pause'].includes(k)?'currentColor':'none')+'"><path d="'+icons[k]+'"/></svg>';
+ const svg=k=>'<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="'+(['play','pause','prev','next'].includes(k)?'currentColor':'none')+'"><path d="'+icons[k]+'"/></svg>';
+ for(const id of ['rmClose','rmDevices','rmQueue','rmShare','rmMore','rmBan','rmRepeat','rmText'])$('#'+id).innerHTML=svg(id);
+ for(const key of ['prev','next'])$('[data-action='+key+']').innerHTML=svg(key);
+ $('#rmHeart').innerHTML=svg('heart');
+ const sheet=$('#rmSheet'),content=$('#rmSheet section');
+ $('#rmSheet button').onclick=()=>sheet.close();
+ function menu(title){content.replaceChildren();item('h2',title,content);sheet.showModal()}
+ function option(text,fn){item('button',text,content).onclick=()=>{sheet.close();fn()}}
+ $('#rmDevices').onclick=async()=>{
+   menu('Устройства');const hint=item('p','Ищем устройства…',content);
+   try{await p.refreshDevices();const devices=document.getElementById('riff-device-target');
+    if(!hint.isConnected)return;
+    hint.textContent=devices?.options.length?'Выбери, где слушать':'Нет доступных устройств';
+    for(const d of devices?.options||[])option(d.text,()=>p.switchDevice(d.value))
+   }catch{hint.textContent='Не удалось получить список устройств'}
+ };
+ $('#rmBan').onclick=()=>{p.toggleBlockTrack(s.currentTrack);update()};
+ $('#rmSave').onclick=()=>$('#rmHeart').click();
+ $('#rmShare').onclick=async()=>{
+   const t=s.currentTrack, text=[t.artist,label(t)].filter(Boolean).join(' — '),url=/^https:\/\/(music\.)?(www\.)?youtube\.com\//.test(t.url)?t.url:undefined;
+   try{if(navigator.share)await navigator.share({text,url});else{await navigator.clipboard.writeText(url||text);menu('Скопировано')}}catch(e){if(e.name!=='AbortError')menu(text)}
+ };
+ $('#rmMore').onclick=()=>{menu(label(s.currentTrack));option('Найти исполнителя',()=>{full.hidden=true;$('form input').value=s.currentTrack.artist;show(1)});option('Очередь',()=>$('#rmQueue').click());option('Настройки',()=>{full.hidden=true;p.openSettingsModal('account')})};
+ $('#rmSeed').onclick=()=>{const t=s.currentTrack;full.hidden=true;s.myWaveActive=true;s.handsetMode=0;p.playTrack(t,[t,...s.vibeTracks.filter(x=>!p.isSameTrack(x,t))],0)};
  const names=tabs.map(b=>b.textContent);
  tabs.forEach((b,i)=>{b.setAttribute('aria-label',names[i]);b.innerHTML=svg(['music','search','heart','user'][i])});
  $('#rmFind').innerHTML=svg('search');$('#rmFind').onclick=()=>show(1);
@@ -192,7 +228,7 @@ window.riffMobile=function(s,p){
  tabs.forEach((b,i)=>b.onclick=()=>show(i));$('form').onsubmit=e=>{e.preventDefault();show(1)};
  $('#rmGear').onclick=()=>show(3);$('#rmOpen').onclick=()=>{full.hidden=false;update()};$('#rmClose').onclick=()=>full.hidden=true;
  $('#rmQueue').onclick=()=>{full.hidden=true;show(4)};
- $('#rmText').onclick=()=>{$('#rmArt').hidden=!$('#rmArt').hidden;lyrics.hidden=!lyrics.hidden;$('#rmText').textContent=lyrics.hidden?'Текст песни':'Обложка';active=-2;update()};
+ $('#rmText').onclick=()=>{$('#rmArt').hidden=!$('#rmArt').hidden;lyrics.hidden=!lyrics.hidden;$('#rmText').setAttribute('aria-pressed',String(!lyrics.hidden));active=-2;update()};
  $('#rmRepeat').onclick=()=>{window.toggleRepeat();update()};
  $('#rmHeart').onclick=()=>{p.toggleFavoriteTrack(s.currentTrack);update();if(tab===2)show(2)};
  root.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>({play:p.togglePlayPause,next:p.playNext,prev:p.playPrev}[b.dataset.action])());
@@ -209,9 +245,14 @@ window.riffMobile=function(s,p){
    if(full.hidden)return;
    $('#rmRepeat').classList.toggle('selected',s.isRepeat);
    $('#rmRepeat').setAttribute('aria-pressed',String(s.isRepeat));
-   $('#rmHeart').textContent=s.favorites.some(f=>p.isSameTrack(f,t))?'♥':'♡';
+   $('#rmSource').textContent=s.myWaveActive?'Моя волна':({favorites:'Мне нравится',history:'История',search:'Поиск',chart:'Тренды',playlist:'Плейлист'})[s.currentTrackContext]||'Очередь';
+   $('#rmHeart').setAttribute('aria-pressed',String(liked));
+   $('#rmBan').setAttribute('aria-pressed',String(p.isTrackBlocked(t)));
+   if($('#rmSave').dataset.liked!==String(liked)){$('#rmSave').dataset.liked=liked;$('#rmSave').innerHTML=svg(liked?'check':'plus');$('#rmSave').setAttribute('aria-label',liked?'Убрать из любимых':'Добавить в любимые')}
+   $('#rmSeed small').textContent='Моя волна по треку';$('#rmSeed strong').textContent=label(t);
+   $('#rmSeed').style.backgroundImage='linear-gradient(#0009,#000e),url('+JSON.stringify(cover(t))+')';
    let dur=Number.isFinite(audio.duration)?audio.duration:+t.duration||0,pos=s._pendingResumeTime||audio.currentTime||0;
-   if(!drag){seek.max=dur;seek.value=pos}$('#rmTime').textContent=time(pos)+'   /   '+time(dur);
+   if(!drag){seek.max=dur;seek.value=pos}$('#rmTime span').textContent=time(drag?+seek.value:pos);$('#rmTime span:last-child').textContent=time(dur);seek.style.setProperty('--played',100*(+seek.value)/(dur||1)+'%');
    if(!lyrics.hidden){
      if(lines!==s.syncedLyrics||!lyrics.childNodes.length){lines=s.syncedLyrics;lyrics.replaceChildren();active=-2;for(let l of lines||[])item('p',l.text,lyrics);if(!lines?.length)lyrics.textContent='Текст пока недоступен'}
      let i=(lines||[]).reduce((a,l,j)=>l.time>=0&&l.time<=pos?j:a,-1);if(i!==active){lyrics.children[active]?.classList.remove('selected');active=i;let target=lyrics.children[i];if(target){target.classList.add('selected');lyrics.scrollTop=target.offsetTop-lyrics.clientHeight*.4}}
