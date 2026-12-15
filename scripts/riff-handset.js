@@ -6,18 +6,19 @@ window.riffMobile=function(s,p){
  <main><h1></h1><form hidden><input type="search" placeholder="Трек или исполнитель" required maxlength="120"><button>Найти</button></form><section id="rmRows"></section></main>
  <div id="rmBar" hidden><button id="rmOpen"><img alt=""><span></span></button><button id="rmMiniLike" aria-label="Мне нравится"></button><button data-action="play" aria-label="Воспроизведение"></button></div>
  <nav><button>Главная</button><button>Поиск</button><button>Медиатека</button><button>Профиль</button></nav>
- <section id="rmFull" hidden><header><button id="rmClose" aria-label="Свернуть"></button><b id="rmSource"></b><button id="rmDevices" aria-label="Устройства"></button><button id="rmQueue" aria-label="Очередь"></button></header>
+ <section id="rmFull" hidden><header><button id="rmClose" aria-label="Свернуть"></button><b id="rmSource"></b><button id="rmQueue" aria-label="Очередь"></button></header>
  <img id="rmArt" alt=""><div id="rmLyrics" hidden></div>
  <div id="rmMeta"><div><h2></h2><small></small></div><button id="rmShare" aria-label="Поделиться"></button><button id="rmMore" aria-label="Ещё"></button></div>
  <div id="rmSeek"><input type="range" aria-label="Перемотка" min="0" step=".1" value="0"><small id="rmTime"><span></span><span></span></small></div>
  <div id="rmTransport"><button id="rmBan" aria-label="Не нравится"></button><button data-action="prev" aria-label="Предыдущий"></button><button data-action="play" aria-label="Воспроизведение"></button><button data-action="next" aria-label="Следующий"></button><button id="rmHeart" aria-label="Мне нравится"></button></div>
  <div id="rmTools"><button id="rmRepeat" aria-label="Повторять трек"></button><button id="rmText" aria-label="Текст песни"></button><button id="rmSave" aria-label="Добавить в медиатеку"></button></div>
+ <div id="rmOutputRow"><button id="rmOutput" aria-label="Устройство воспроизведения"><i></i><span><small>Где слушать</small><strong id="rmOutputName">Это устройство</strong></span><b>›</b></button></div>
  <button id="rmSeed"><small></small><strong></strong></button>
  <dialog id="rmSheet"><section></section><button>Закрыть</button></dialog></section>`;
  document.body.appendChild(root);
  const $=sel=>root.querySelector(sel),bar=$('#rmBar'),full=$('#rmFull'),list=$('#rmRows'),lyrics=$('#rmLyrics'),seek=$('input[type=range]');
  const tabs=[...root.querySelectorAll('nav button')];
- let tab=0,serial=0,cur,lines,active,drag=false,signature='';
+ let tab=0,serial=0,cur,lines,active,drag=false,signature='',waveRefreshPromise=null,waveRenderAfter=false,wasWaveActive=!!s.myWaveActive;
  const label=t=>t.title||t.name||'Без названия';
  const cover=t=>p.getTrackThumbUrl(t)||t.artwork||'./assets/icon.png';
  function artwork(img,t){
@@ -66,19 +67,31 @@ window.riffMobile=function(s,p){
   adjust:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0'
  };
  const svg=k=>'<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="'+(['play','pause','prev','next'].includes(k)?'currentColor':'none')+'"><path d="'+icons[k]+'"/></svg>';
- for(const id of ['rmClose','rmDevices','rmQueue','rmShare','rmMore','rmBan','rmRepeat','rmText'])$('#'+id).innerHTML=svg(id);
+ for(const id of ['rmClose','rmQueue','rmShare','rmMore','rmBan','rmRepeat','rmText'])$('#'+id).innerHTML=svg(id);
+ $('#rmOutput i').innerHTML=svg('rmDevices');
  for(const key of ['prev','next'])$('[data-action='+key+']').innerHTML=svg(key);
  $('#rmHeart').innerHTML=svg('heart');
  const sheet=$('#rmSheet'),content=$('#rmSheet section');
  root.append(sheet);$('#rmSheet button').onclick=()=>sheet.close();
  function menu(title){content.replaceChildren();item('h2',title,content);sheet.showModal()}
  function option(text,fn){item('button',text,content).onclick=()=>{sheet.close();fn()}}
- $('#rmDevices').onclick=async()=>{
+ function refreshWave(renderAfter=false){
+   waveRenderAfter=waveRenderAfter||renderAfter;
+   if(!waveRefreshPromise){
+     waveRefreshPromise=Promise.resolve().then(()=>p.fetchPersonalVibe?.(true)).catch(()=>false).then(result=>{
+       if(waveRenderAfter&&tab===0)show(0,false,true);
+       return result
+     }).finally(()=>{waveRefreshPromise=null;waveRenderAfter=false})
+   }
+   return waveRefreshPromise
+ }
+ $('#rmOutput').onclick=async()=>{
    menu('Устройства');const hint=item('p','Ищем устройства…',content);
    try{await p.refreshDevices();const devices=document.getElementById('riff-device-target');
     if(!hint.isConnected)return;
-    hint.textContent=devices?.options.length?'Выбери, где слушать':'Нет доступных устройств';
-    for(const d of devices?.options||[])option(d.text,()=>p.switchDevice(d.value))
+    const online=[...(devices?.options||[])].filter(d=>d.value&&!d.disabled&&!/не в сети|offline/i.test(d.textContent));
+    hint.textContent=online.length?'Выбери, где слушать':'Нет устройств в сети';
+    for(const d of online)option(d.text,async()=>{await p.switchDevice(d.value);$('#rmOutputName').textContent=d.text.replace(/\s*[·•].*$/,'')})
    }catch{hint.textContent='Не удалось получить список устройств'}
  };
  $('#rmBan').onclick=()=>{p.toggleBlockTrack(s.currentTrack);update()};
@@ -161,8 +174,10 @@ window.riffMobile=function(s,p){
    const info=()=>window.__riffMusicReady==='error'?'Синхронизация недоступна · Открыть профиль':window.__riffMusicReady?'Найти первые треки':'Подключаем медиатеку…';
    start.onclick=async()=>{
      if(s.myWaveActive&&s.currentTrack&&s.handsetMode===mode){p.togglePlayPause();return}
-     if(!groups[mode].length){show(window.__riffMusicReady==='error'?3:1);return}
-     const queue=groups[mode].slice();
+     if(mode===0)await refreshWave(true);
+     const source=mode===0?(s.vibeTracks||[]):groups[mode];
+     if(!source.length){show(window.__riffMusicReady==='error'?3:1);return}
+     const queue=source.slice();
      s.handsetMode=mode;s.myWaveActive=true;
      await p.playTrack(queue[0],queue,0);update()
    };
@@ -324,7 +339,7 @@ window.riffMobile=function(s,p){
    [['Любимые',s.favorites,()=>openList('Мне нравится',s.favorites,'favorites')],['Плейлисты',s.playlists,()=>show(2)],['История',s.history,()=>openList('История',s.history,'history')]].forEach(([name,rows,fn])=>{
      const b=action(stats,'',String(rows?.length||0),fn);item('small',name,b)
    });
-   const g=group();row(g,'adjust','Настройки','Звук, оформление и поиск',()=>show(7));row(g,'rmDevices','Устройства','Выбрать, где слушать',()=>$('#rmDevices').click());syncRow(g);
+   const g=group();row(g,'adjust','Настройки','Звук, оформление и поиск',()=>show(7));syncRow(g);
    if(s.history?.length){heading('История','Все',()=>openList('История',s.history,'history'));tracks(s.history.slice(0,4),'history')}
  }
  function toggle(g,icon,title,key){
@@ -343,7 +358,6 @@ window.riffMobile=function(s,p){
      });
      b.setAttribute('aria-pressed',String((localStorage.getItem('riff_audio_quality')||'medium')===k))
    });
-   row(g,'rmDevices','Устройства','',()=>$('#rmDevices').click());
    heading('Оформление');g=group();
    toggle(g,'rmQueue','Компактные списки','compact');toggle(g,'wave','Отключить анимацию волны','still');
    heading('Поиск');g=group();toggle(g,'search','Не сохранять запросы','private');
@@ -352,14 +366,14 @@ window.riffMobile=function(s,p){
    row(g,'exit','Выйти из аккаунта','',()=>{menu('Выйти из Riff?');option('Выйти',async()=>{try{await window.electronAPI.cloudLogout();location.reload()}catch{menu('Не удалось выйти')}})}).classList.add('rmDanger')
  }
 
- async function show(n,submitted=false){
+ async function show(n,submitted=false,skipWaveRefresh=false){
    clearTimeout(delay);root.dataset.page=n;titlebar.hidden=n===0;up.hidden=n!==7;settings.hidden=n!==3;
    cancelAnimationFrame(frame);
    root.classList.toggle('home',n===0);root.classList.toggle('charts',n===5);root.classList.remove('scrolled');
    $('h1').hidden=n===0;
    tab=n;let id=++serial;list.replaceChildren();$('main').scrollTop=0;$('form').hidden=n!==1;
    tabs.forEach((b,i)=>b.classList.toggle('selected',n===i));$('h1').textContent=names[n]||'Очередь';
-   if(n===0)home();
+   if(n===0){home();if(!skipWaveRefresh)refreshWave(true)}
    else if(n===7){$('h1').textContent='Настройки';tabs[3].classList.add('selected');preferences()}
    else if(n===5){$('h1').textContent='Тренды';item('p','Загрузка…');try{let rows=await get('top-chart?country=ru');if(id===serial){list.replaceChildren();if(!tracks(rows,'chart'))item('p','Чарт пока пуст')}}catch{if(id===serial)list.textContent='Чарт сейчас недоступен'}}
    else if(n===6)return;
@@ -382,6 +396,7 @@ window.riffMobile=function(s,p){
  const commitSeek=()=>{if(!drag)return;const dur=Number(seek.max)||0,value=Math.max(0,Math.min(dur,Number(seek.value)||0));drag=false;s._pendingResumeTime=0;try{audio.currentTime=value}catch{}seek.value=value;update()};
  seek.onchange=commitSeek;seek.onpointerup=commitSeek;seek.onkeyup=e=>{if(['ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key))commitSeek()};
  function update(){
+   const waveActive=!!s.myWaveActive;if(wasWaveActive&&!waveActive)refreshWave(tab===0);wasWaveActive=waveActive;
    let t=s.currentTrack;bar.hidden=!t;
    const glyph=s.isPlaying?'pause':'play',waveIcon=$('#rmStart i');
    if(waveIcon){const k=s.myWaveActive&&s.handsetMode===mode?glyph:'play';if(waveIcon.dataset.k!==k){waveIcon.dataset.k=k;waveIcon.innerHTML=svg(k)}}if(!t){cur=null;return}
@@ -405,6 +420,7 @@ window.riffMobile=function(s,p){
      if(lines!==s.syncedLyrics||!lyrics.childNodes.length){lines=s.syncedLyrics;lyrics.replaceChildren();active=-2;for(let l of lines||[])item('p',l.text,lyrics);if(!lines?.length)lyrics.textContent='Текст пока недоступен'}
      let i=(lines||[]).reduce((a,l,j)=>l.time>=0&&l.time<=pos?j:a,-1);if(i!==active){lyrics.children[active]?.classList.remove('selected');active=i;let target=lyrics.children[i];if(target){target.classList.add('selected');lyrics.scrollTop=target.offsetTop-lyrics.clientHeight*.4}}
    }
+   const target=document.getElementById('riff-device-target');if(target?.selectedOptions?.[0])$('#rmOutputName').textContent=target.selectedOptions[0].textContent.replace(/\s*[·•].*$/,'');
  }
  setInterval(()=>{if(document.hidden||root.hidden||!root.offsetWidth)return;update();let key=[s.vibeTracks?.[0]?.id,s.vibeTracks.length,s.favorites.length,s.history.length,s.playlists?.length,s.history[0]?.id,window.__riffMusicReady].join();if(key!==signature){signature=key;if(tab===0||tab===2||tab===3){const y=main.scrollTop;show(tab);main.scrollTop=y}}},600);
  ['playing','pause','seeked','loadedmetadata'].forEach(e=>audio.addEventListener(e,update));
