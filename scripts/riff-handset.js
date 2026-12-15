@@ -349,7 +349,6 @@ window.riffMobile=function(s,p){
    heading('Поиск');g=group();toggle(g,'search','Не сохранять запросы','private');
    const clean=row(g,'clock','Очистить историю поиска','На этом устройстве',()=>{prefs.terms=[];save();clean.querySelector('small').textContent='История очищена'});
    heading('Аккаунт');g=group();syncRow(g);
-   row(g,'desktop','Полный интерфейс','Все настройки Riff',()=>{root.hidden=true;back.hidden=false;p.openSettingsModal('account')});
    row(g,'exit','Выйти из аккаунта','',()=>{menu('Выйти из Riff?');option('Выйти',async()=>{try{await window.electronAPI.cloudLogout();location.reload()}catch{menu('Не удалось выйти')}})}).classList.add('rmDanger')
  }
 
@@ -378,7 +377,10 @@ window.riffMobile=function(s,p){
  $('#rmHeart').onclick=()=>{p.toggleFavoriteTrack(s.currentTrack);update();if(tab===2)show(2)};
  root.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>({play:p.togglePlayPause,next:p.playNext,prev:p.playPrev}[b.dataset.action])());
  const time=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
- seek.oninput=()=>drag=true;seek.onchange=()=>{audio.currentTime=+seek.value;drag=false};
+ seek.onpointerdown=()=>{drag=true};
+ seek.oninput=()=>{drag=true;const dur=Number(seek.max)||0,value=Math.max(0,Math.min(dur,Number(seek.value)||0));$('#rmTime span').textContent=time(value);seek.style.setProperty('--played',100*value/(dur||1)+'%')};
+ const commitSeek=()=>{if(!drag)return;const dur=Number(seek.max)||0,value=Math.max(0,Math.min(dur,Number(seek.value)||0));drag=false;s._pendingResumeTime=0;try{audio.currentTime=value}catch{}seek.value=value;update()};
+ seek.onchange=commitSeek;seek.onpointerup=commitSeek;seek.onkeyup=e=>{if(['ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key))commitSeek()};
  function update(){
    let t=s.currentTrack;bar.hidden=!t;
    const glyph=s.isPlaying?'pause':'play',waveIcon=$('#rmStart i');
@@ -387,6 +389,8 @@ window.riffMobile=function(s,p){
    root.querySelectorAll('[data-action=play]').forEach(b=>{const v=s.isLoadingTrack?'loading':glyph;if(b.dataset.icon!==v){b.dataset.icon=v;b.innerHTML=v==='loading'?'…':svg(v)}});
    const liked=s.favorites.some(f=>p.isSameTrack(f,t));$('#rmMiniLike').setAttribute('aria-pressed',String(liked));
    bar.style.setProperty('--progress',Math.min(100,100*(audio.currentTime||0)/(audio.duration||+t.duration||Infinity))+'%');
+   let dur=Number.isFinite(audio.duration)?audio.duration:+t.duration||0,pos=s._pendingResumeTime||audio.currentTime||0;
+   seek.max=dur;if(!drag)seek.value=pos;
    if(full.hidden)return;
    $('#rmRepeat').classList.toggle('selected',s.isRepeat);
    $('#rmRepeat').setAttribute('aria-pressed',String(s.isRepeat));
@@ -396,8 +400,7 @@ window.riffMobile=function(s,p){
    if($('#rmSave').dataset.liked!==String(liked)){$('#rmSave').dataset.liked=liked;$('#rmSave').innerHTML=svg(liked?'check':'plus');$('#rmSave').setAttribute('aria-label',liked?'Убрать из любимых':'Добавить в любимые')}
    $('#rmSeed small').textContent='Моя волна по треку';$('#rmSeed strong').textContent=label(t);
    $('#rmSeed').style.backgroundImage='linear-gradient(#0009,#000e),url('+JSON.stringify(cover(t))+')';
-   let dur=Number.isFinite(audio.duration)?audio.duration:+t.duration||0,pos=s._pendingResumeTime||audio.currentTime||0;
-   if(!drag){seek.max=dur;seek.value=pos}$('#rmTime span').textContent=time(drag?+seek.value:pos);$('#rmTime span:last-child').textContent=time(dur);seek.style.setProperty('--played',100*(+seek.value)/(dur||1)+'%');
+   $('#rmTime span').textContent=time(drag?+seek.value:pos);$('#rmTime span:last-child').textContent=time(dur);seek.style.setProperty('--played',100*(+seek.value)/(dur||1)+'%');
    if(!lyrics.hidden){
      if(lines!==s.syncedLyrics||!lyrics.childNodes.length){lines=s.syncedLyrics;lyrics.replaceChildren();active=-2;for(let l of lines||[])item('p',l.text,lyrics);if(!lines?.length)lyrics.textContent='Текст пока недоступен'}
      let i=(lines||[]).reduce((a,l,j)=>l.time>=0&&l.time<=pos?j:a,-1);if(i!==active){lyrics.children[active]?.classList.remove('selected');active=i;let target=lyrics.children[i];if(target){target.classList.add('selected');lyrics.scrollTop=target.offsetTop-lyrics.clientHeight*.4}}
