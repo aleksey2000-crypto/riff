@@ -186,3 +186,4 @@ fs.writeFileSync(path.join(output, 'sw.js'), [
 ].join('\n'));
 
 console.log('Built Riff Music web app at ' + path.relative(root, output));
+require('./riff-pages-finalize.cjs');

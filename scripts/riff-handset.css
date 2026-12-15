@@ -1,0 +1,48 @@
+#handset,#rmBack,#handset [hidden]{display:none!important}
+html.riff-web .riff-cloud-auth-gate{grid-template-columns:minmax(0,1fr);overflow:auto}
+html.riff-web .riff-cloud-auth-card{width:min(440px,100%)!important;max-width:100%!important;min-width:0;box-sizing:border-box}
+@media(max-width:760px){
+html.riff-web .riff-cloud-auth-card{padding:20px;gap:10px;margin:auto}
+html.riff-web input{font-size:16px}
+#rmBack:not([hidden]){display:block!important;position:fixed;right:12px;bottom:156px;background:#27304c;color:white;padding:12px;border-radius:22px;z-index:4550}
+#handset:not([hidden]),#rmFull:not([hidden]){display:flex!important;flex-direction:column;position:fixed;inset:0;z-index:4500;background:radial-gradient(ellipse at 76% -10%,#243351,transparent 48%),#0b0c11;color:#f6f7ff;padding:max(12px,env(safe-area-inset-top)) 16px max(8px,env(safe-area-inset-bottom));font:16px system-ui;box-sizing:border-box;text-align:left}
+#handset header,#handset nav,#handset form,#rmBar,#handset button,.rmControls{display:flex;align-items:center;gap:10px;flex-shrink:0}
+#handset header{font-size:24px;font-weight:850;letter-spacing:-1px}
+#handset header img{width:38px;height:38px;border-radius:50%}
+#handset header button:last-child,#rmHeart{margin-left:auto}
+#handset button{min-height:44px;min-width:40px;justify-content:center;border:0;cursor:pointer;background:#ffffff0e;color:inherit;font:600 15px system-ui;border-radius:15px;padding:8px 12px}
+#handset button:active{opacity:.7}
+#handset main,#rmLyrics{flex:1;overflow:auto;overscroll-behavior:none;min-height:0;padding-bottom:16px}
+#handset h1{font-size:30px;letter-spacing:-1px;margin:18px 0}
+#handset h2{font-size:21px;margin:20px 0 10px}
+#handset p,#handset small{color:#abb1c6}
+#handset form input{background:#212333;border:0;border-radius:14px;color:white;min-width:0;flex:1;padding:14px}
+#rmRows>button{width:100%;margin-top:6px}
+#rmRows .rmWave{background:linear-gradient(125deg,#6359bd,#436fa8 48%,#409999);height:100px;justify-content:start;padding:20px;font-size:24px;border-radius:22px}
+#rmRows .rmRow,#rmBar #rmOpen{justify-content:start;text-align:left;background:none;padding:4px 0;gap:12px}
+#handset button img{width:48px;height:48px;border-radius:10px;object-fit:cover}
+#handset button span,#handset small,#handset h2{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.45}
+#handset small{font-weight:400;font-size:13px}
+#handset i{margin-left:auto;font:12px system-ui;color:#b7caff;padding-right:10px}
+#handset nav{gap:0;justify-content:space-between;padding:6px 0 0}
+#handset nav button{background:none;padding:5px;font-size:clamp(11px,3.3vw,15px);color:#9299af}
+#handset .selected{color:#b4dfff;background:#213048}
+#rmBar{padding:4px 8px;background:#242938;border-radius:16px}
+#rmBar #rmOpen{flex:1;min-width:0}
+#rmFull:not([hidden]){background:linear-gradient(#293854,#10121b 80%);padding-inline:6vw;justify-content:space-evenly;gap:10px;overflow:auto}
+#rmFull header{justify-content:space-between;letter-spacing:0;font-size:15px}
+#rmFull header button{margin:0}
+#rmArt,#rmLyrics{width:min(88vw,46vh);height:min(88vw,46vh);border-radius:22px;object-fit:cover;align-self:center;flex:none;position:relative}
+#rmLyrics p{font:bold 22px system-ui;padding:8px;border-radius:10px}
+#rmHeart{float:right;font-size:26px}
+#rmMeta h2{margin:0;font-size:24px}
+#rmFull input{width:100%;accent-color:#b4dfff}
+#rmFull #rmTime{text-align:center;flex-shrink:0}
+#handset .rmControls{justify-content:center;gap:7vw}
+#handset .rmControls button{font-size:22px;border-radius:50%;height:52px;width:52px}
+#handset .rmControls button:nth-child(2){width:68px;height:68px;background:#dae6ff;color:#10131e}
+html.riff-web .riff-ios-install-hint{bottom:calc(125px + env(safe-area-inset-bottom))}
+}
+html.riff-web #tools-install-modal{display:none!important}
+@media(max-width:760px){body:has(#handset:not([hidden])) :is(#playbar,.sidebar,.app-layout,.top-nav){display:none!important}}
+@media(max-width:760px){.riff-music-settings-nudge{display:none!important}}
