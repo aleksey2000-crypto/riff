@@ -7448,17 +7448,23 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const nextTrackPreloadPromises = new WeakMap();
 
+  function prefetchTrackStreamOnce(track) {
+    if (!track || track.isCached || track.platform === 'local' || isStaticTikTokTrack(track)) return Promise.resolve();
+    const pending = nextTrackPreloadPromises.get(track);
+    if (pending) return pending;
+    const promise = preloadTrackStream(track).finally(() => {
+      if (nextTrackPreloadPromises.get(track) === promise) nextTrackPreloadPromises.delete(track);
+    });
+    nextTrackPreloadPromises.set(track, promise);
+    return promise;
+  }
+  window.__riffPrefetchTrack = prefetchTrackStreamOnce;
+
   function preloadNextTrackStream() {
     if (!state.queue || state.queueIndex < 0) return Promise.resolve();
     const nextTrack = state.queue[state.queueIndex + 1];
     if (!nextTrack || nextTrack.isCached || nextTrack.platform === 'local' || isStaticTikTokTrack(nextTrack)) return;
-    const pending = nextTrackPreloadPromises.get(nextTrack);
-    if (pending) return pending;
-    const promise = preloadTrackStream(nextTrack).finally(() => {
-      if (nextTrackPreloadPromises.get(nextTrack) === promise) nextTrackPreloadPromises.delete(nextTrack);
-    });
-    nextTrackPreloadPromises.set(nextTrack, promise);
-    return promise;
+    return prefetchTrackStreamOnce(nextTrack);
   }
 
   async function preloadTrackStream(nextTrack) {
@@ -7974,6 +7980,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         applyAudioSettings();
         return;
       }
+
+      const streamWarmup = nextTrackPreloadPromises.get(track);
+      if (!track._preloadedStreamUrl && streamWarmup) await streamWarmup;
+      if (currentToken !== state.loadToken) return;
 
       if (track._preloadedStreamUrl && !(track._errorRetryStage > 0)) {
         const preloadedUrl = track._preloadedStreamUrl;

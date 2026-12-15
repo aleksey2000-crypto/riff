@@ -39,6 +39,12 @@ window.riffMobile=function(s,p){
  function tracks(rows,context){
    const q=(rows||[]).filter(Boolean).map(t=>({...t,platform:t.platform||t.source||'ytmusic',url:t.url||t.uri||'',thumbnail:cover(t)}));
    q.forEach((t,i)=>{
+     if(i<2&&navigator.onLine!==false&&window.__riffPrefetchTrack){
+       window.__riffPrefetchTrack(t).then(()=>{
+         const original=rows?.[i];
+         if(original&&t._preloadedStreamUrl){original._preloadedStreamUrl=t._preloadedStreamUrl;original._preloadedAt=t._preloadedAt;original._preloadedStreamQuality=t._preloadedStreamQuality;original.resolvedYtId=t.resolvedYtId||original.resolvedYtId}
+       }).catch(()=>{})
+     }
      const b=button('',()=>{if(tab===1&&field.value.trim())remember(field.value.trim());p.playTrack(t,q,i,context);bar.hidden=false});
      b.className='rmRow';let img=item('img','',b);img.loading='lazy';img.alt='';artwork(img,t);
      let name=item('span',label(t),b);item('small',t.artist||'',name);item('i','▶',b);
@@ -79,6 +85,9 @@ window.riffMobile=function(s,p){
    waveRenderAfter=waveRenderAfter||renderAfter;
    if(!waveRefreshPromise){
      waveRefreshPromise=Promise.resolve().then(()=>p.fetchPersonalVibe?.(true)).catch(()=>false).then(result=>{
+       if(s.myWaveActive&&s.handsetMode===0&&s.currentTrack){
+         s.queue=[s.currentTrack,...(s.vibeTracks||[]).filter(t=>!p.isSameTrack(t,s.currentTrack))];s.queueIndex=0
+       }
        if(waveRenderAfter&&tab===0)show(0,false,true);
        return result
      }).finally(()=>{waveRefreshPromise=null;waveRenderAfter=false})
@@ -174,8 +183,8 @@ window.riffMobile=function(s,p){
    const info=()=>window.__riffMusicReady==='error'?'Синхронизация недоступна · Открыть профиль':window.__riffMusicReady?'Найти первые треки':'Подключаем медиатеку…';
    start.onclick=async()=>{
      if(s.myWaveActive&&s.currentTrack&&s.handsetMode===mode){p.togglePlayPause();return}
-     if(mode===0)await refreshWave(true);
-     const source=mode===0?(s.vibeTracks||[]):groups[mode];
+     if(mode===0)refreshWave(true);
+     const source=mode===0?(s.vibeTracks?.length?s.vibeTracks:groups[0]):groups[mode];
      if(!source.length){show(window.__riffMusicReady==='error'?3:1);return}
      const queue=source.slice();
      s.handsetMode=mode;s.myWaveActive=true;
