@@ -2839,6 +2839,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch (_) {}
   }
 
+  function getMediaSessionPlaybackState() {
+    const audio = (state.secondaryAudio && !state.secondaryAudio.paused) ? state.secondaryAudio : el.nativeAudio;
+    const audioIsPlaying = Boolean(audio && !audio.paused && !audio.ended);
+    const switchingTracks = state.isLoadingTrack && state._mediaSessionWasPlaying;
+    return (audioIsPlaying || state.isPlaying || switchingTracks) ? 'playing' : 'paused';
+  }
+
   function updateMediaSession(track) {
     if (!('mediaSession' in navigator)) return;
     const current = track || state.currentTrack;
@@ -2860,7 +2867,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else {
       navigator.mediaSession.metadata = null;
     }
-    navigator.mediaSession.playbackState = (state.isPlaying || (state.isLoadingTrack && state._mediaSessionWasPlaying)) ? 'playing' : 'paused';
+    navigator.mediaSession.playbackState = getMediaSessionPlaybackState();
   }
 
   function restoreTrackSwitchAudio() {
@@ -12995,7 +13002,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     stopVisualizers();
     if (el.coverContainer) el.coverContainer.classList.remove('spinning');
     if ('mediaSession' in navigator) {
-      navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused';
+      navigator.mediaSession.playbackState = getMediaSessionPlaybackState();
     }
     sendDiscordRpcUpdate(null, false);
     sendStateToServer();
@@ -13106,7 +13113,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     startVisualizers();
     if (el.coverContainer && state.vfx.vinylSpin) el.coverContainer.classList.add('spinning');
     if ('mediaSession' in navigator) {
-      navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused';
+      navigator.mediaSession.playbackState = getMediaSessionPlaybackState();
     }
     sendDiscordRpcUpdate(state.currentTrack, true);
     sendStateToServer();
@@ -14069,14 +14076,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       state._mediaSessionWasPlaying = false;
       restoreTrackSwitchAudio();
       if ('mediaSession' in navigator) {
-        navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused';
+        navigator.mediaSession.playbackState = getMediaSessionPlaybackState();
       }
       if (!state.isPlaying) {
         state.isPlaying = true;
         document.body.classList.add('is-playing');
         if (el.coverContainer && state.vfx.vinylSpin) el.coverContainer.classList.add('spinning');
         if ('mediaSession' in navigator) {
-          navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused';
+          navigator.mediaSession.playbackState = getMediaSessionPlaybackState();
         }
         sendDiscordRpcUpdate(state.currentTrack, true);
         sendStateToServer();
@@ -14105,14 +14112,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       emitPluginEvent('pause');
       updatePlayPauseButton(false, false);
       if ('mediaSession' in navigator) {
-        navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused';
+        navigator.mediaSession.playbackState = getMediaSessionPlaybackState();
       }
       if (state.isPlaying) {
         state.isPlaying = false;
         document.body.classList.remove('is-playing');
         if (el.coverContainer) el.coverContainer.classList.remove('spinning');
         if ('mediaSession' in navigator) {
-          navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused';
+          navigator.mediaSession.playbackState = getMediaSessionPlaybackState();
         }
         sendDiscordRpcUpdate(null, false);
         sendStateToServer();
@@ -14227,6 +14234,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (state.isLoadingTrack) return;
       lastKnownAudioTime = el.nativeAudio.currentTime || 0;
       lastAudioTimePerf = performance.now();
+      if ('mediaSession' in navigator) {
+        const playbackState = getMediaSessionPlaybackState();
+        if (navigator.mediaSession.playbackState !== playbackState) {
+          navigator.mediaSession.playbackState = playbackState;
+        }
+      }
       if (state._mediaSessionBridgeActive && !el.nativeAudio.paused && lastKnownAudioTime > 0 && performance.now() >= (state._mediaSessionBridgeStopAfter || 0)) {
         stopCrossfadeTail();
       }
