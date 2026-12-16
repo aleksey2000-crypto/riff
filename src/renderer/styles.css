@@ -13861,7 +13861,8 @@ body.perf .sb-lib-row {
   max-width: 24px !important;
   min-height: 24px !important;
   max-height: 24px !important;
-  border-radius: 6px !important;
+  border-radius: 50% !important;
+  overflow: hidden !important;
   display: block !important;
   object-fit: contain !important;
   flex-shrink: 0 !important;
