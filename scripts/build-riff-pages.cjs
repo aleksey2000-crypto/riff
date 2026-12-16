@@ -52,7 +52,7 @@ html = html.replace('</head>', [
 ].join('\n'));
 html = html.replaceAll('../../assets/', './assets/');
 html = html.replaceAll('./assets/riff.svg', './assets/riff-web-mark.png');
-html = replaceRequired(html, '  <script src="app.js"></script>', '  <script src="riff-web-bridge.js"></script>\n  <script src="app.js"></script>\n  <script src="mobile-web.js"></script>', 'web bridge');
+html = replaceRequired(html, '  <script src="app.js"></script>', '  <script src="riff-web-bridge.js?v=7"></script>\n  <script src="app.js?v=7"></script>\n  <script src="mobile-web.js?v=7"></script>', 'web bridge');
 fs.writeFileSync(path.join(output, 'index.html'), html);
 
 for (const name of ['app.js', 'styles.css']) {
