@@ -1,5 +1,6 @@
 const fs=require('fs'), base='dist/riff-pages/';
 function edit(file,fn){let p=base+file;fs.writeFileSync(p,fn(fs.readFileSync(p,'utf8').replaceAll('\r\n','\n')))}
+edit('app.js',s=>s.replaceAll("localStorage.getItem('riff_library_enabled') !== '0' ? 'rifflibrary' : state.platform", "'ytmusic'"))
 edit('mobile-web.js',s=>s.replace(/  function keepFull[^]*?(?=  var audio)/,''))
 edit('riff-web-bridge.js',s=>s.replace('  async function accessToken() {','  var refreshing; async function accessToken(){return refreshing || (refreshing=renew().finally(()=>{refreshing=null}))} async function renew(){')
 .replace("credentials: 'omit' }","credentials: 'omit', signal: options.signal || AbortSignal.timeout(12000) }")
