@@ -2820,10 +2820,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') return;
     try {
       const audio = (state.secondaryAudio && !state.secondaryAudio.paused) ? state.secondaryAudio : el.nativeAudio;
-      let duration = (audio && Number.isFinite(audio.duration) && audio.duration > 0)
+      const switchingTracks = state.isLoadingTrack && state._mediaSessionWasPlaying;
+      let duration = !switchingTracks && audio && Number.isFinite(audio.duration) && audio.duration > 0
         ? audio.duration
         : (state.currentTrack && Number.isFinite(state.currentTrack.duration) && state.currentTrack.duration > 0 ? state.currentTrack.duration : 0);
-      let position = (audio && Number.isFinite(audio.currentTime) && audio.currentTime >= 0) ? audio.currentTime : 0;
+      let position = !switchingTracks && audio && Number.isFinite(audio.currentTime) && audio.currentTime >= 0 ? audio.currentTime : 0;
       let playbackRate = (audio && Number.isFinite(audio.playbackRate) && audio.playbackRate > 0) ? audio.playbackRate : 1.0;
       if (duration > 0) {
         if (position > duration) position = duration;
@@ -2860,6 +2861,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       navigator.mediaSession.metadata = null;
     }
     navigator.mediaSession.playbackState = (state.isPlaying || (state.isLoadingTrack && state._mediaSessionWasPlaying)) ? 'playing' : 'paused';
+  }
+
+  function restoreTrackSwitchAudio() {
+    if (!state._mediaSessionTransitionMuted) return;
+    try { el.nativeAudio.muted = Boolean(state._mediaSessionPriorMuted); } catch (_) {}
+    state._mediaSessionTransitionMuted = false;
   }
 
   const MEDIA_GROUP = { toggle: 'pp', play: 'pp', pause: 'pp', next: 'next', prev: 'prev', stop: 'stop' };
@@ -7721,8 +7728,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       delete track._preloadedStreamQuality;
     }
     const keepMediaSessionActive = state.isPlaying || !el.nativeAudio.paused;
+    const priorMuted = state._mediaSessionTransitionMuted ? state._mediaSessionPriorMuted : el.nativeAudio.muted;
     prioritizeTrackStream(track);
     state._mediaSessionWasPlaying = keepMediaSessionActive;
+    if (keepMediaSessionActive && !crossfadeFadeInPending) {
+      state._mediaSessionPriorMuted = priorMuted;
+      state._mediaSessionTransitionMuted = true;
+      el.nativeAudio.muted = true;
+    }
     state.isLoadingTrack = true;
     resetLevelWatcher();
     vizPrev = null;
@@ -7738,13 +7751,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     }
     state._skipRecordedFor = null;
-
-    if (el.nativeAudio && !crossfadeFadeInPending) {
-      try {
-        if (!el.nativeAudio.paused) el.nativeAudio.pause();
-        el.nativeAudio.currentTime = 0;
-      } catch (_) {}
-    }
 
     if (context !== 'album') currentAlbumPlayRunId++;
     state._streamRecoverCount = 0;
@@ -7766,8 +7772,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     state.nextTrackPrefetched = false;
     initAudioContext();
     el.nativeAudio.preload = 'auto';
-
-    try { if (el.nativeAudio && !el.nativeAudio.paused && !crossfadeFadeInPending) el.nativeAudio.pause(); } catch (_) {}
 
     if (hlsInstance) {
       try { hlsInstance.destroy(); } catch (e) {}
@@ -8008,6 +8012,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           state.isLoadingTrack = false;
           state.isPlaying = false;
           state._mediaSessionWasPlaying = false;
+          restoreTrackSwitchAudio();
           updateMediaSession();
           updatePlayPauseButton(false, false);
           if (el.trackLoadingOverlay) el.trackLoadingOverlay.classList.add('hidden');
@@ -8118,6 +8123,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         state.isLoadingTrack = false;
         state.isPlaying = false;
         state._mediaSessionWasPlaying = false;
+        restoreTrackSwitchAudio();
         updateMediaSession();
         updatePlayPauseButton(false, false);
         if (el.trackLoadingOverlay) el.trackLoadingOverlay.classList.add('hidden');
@@ -8152,6 +8158,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (currentToken !== state.loadToken) return;
       state.isLoadingTrack = false;
       state._mediaSessionWasPlaying = false;
+      restoreTrackSwitchAudio();
       if (err.name === 'AbortError' && !didTimeoutAbort) return;
       if (currentToken === state.loadToken) {
         console.warn('Track playback notice:', err);
@@ -12892,6 +12899,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     stopCrossfadeTail();
     state.isLoadingTrack = false;
     state._mediaSessionWasPlaying = false;
+    restoreTrackSwitchAudio();
     const curToken = ++smoothFadeToken;
     isPauseFading = true;
     frozenCurTime = (el.nativeAudio && Number.isFinite(el.nativeAudio.currentTime)) ? el.nativeAudio.currentTime : 0;
@@ -13900,6 +13908,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     el.nativeAudio.addEventListener('playing', () => {
       state.isLoadingTrack = false;
       state._mediaSessionWasPlaying = false;
+      restoreTrackSwitchAudio();
       clearPlaybackStallTimer();
       state.isPlaying = true;
       updateMediaSession(state.currentTrack);
@@ -13976,6 +13985,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       updatePlayPauseButton(true, false);
       state._mediaSessionWasPlaying = false;
+      restoreTrackSwitchAudio();
       if ('mediaSession' in navigator) {
         navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused';
       }
