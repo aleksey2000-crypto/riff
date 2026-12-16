@@ -2864,9 +2864,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function restoreTrackSwitchAudio() {
-    if (!state._mediaSessionTransitionMuted) return;
-    try { el.nativeAudio.muted = Boolean(state._mediaSessionPriorMuted); } catch (_) {}
-    state._mediaSessionTransitionMuted = false;
+    if (!state._mediaSessionTransitionVolume) return;
+    try { el.nativeAudio.volume = Number.isFinite(state._mediaSessionPriorVolume) ? state._mediaSessionPriorVolume : 1; } catch (_) {}
+    state._mediaSessionTransitionVolume = false;
   }
 
   const MEDIA_GROUP = { toggle: 'pp', play: 'pp', pause: 'pp', next: 'next', prev: 'prev', stop: 'stop' };
@@ -7728,13 +7728,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       delete track._preloadedStreamQuality;
     }
     const keepMediaSessionActive = state.isPlaying || !el.nativeAudio.paused;
-    const priorMuted = state._mediaSessionTransitionMuted ? state._mediaSessionPriorMuted : el.nativeAudio.muted;
+    const priorVolume = state._mediaSessionTransitionVolume ? state._mediaSessionPriorVolume : el.nativeAudio.volume;
     prioritizeTrackStream(track);
     state._mediaSessionWasPlaying = keepMediaSessionActive;
     if (keepMediaSessionActive && !crossfadeFadeInPending) {
-      state._mediaSessionPriorMuted = priorMuted;
-      state._mediaSessionTransitionMuted = true;
-      el.nativeAudio.muted = true;
+      state._mediaSessionPriorVolume = priorVolume;
+      state._mediaSessionTransitionVolume = true;
+      el.nativeAudio.volume = 0;
     }
     state.isLoadingTrack = true;
     resetLevelWatcher();

@@ -86,6 +86,7 @@ edit('index.html',s=>s.replaceAll('mobile8','mobile9'))
 edit('index.html',s=>s.replaceAll('mobile9','mobile10'))
 edit('index.html',s=>s.replaceAll('mobile10','mobile11'))
 edit('index.html',s=>s.replaceAll('mobile11','mobile12'))
+edit('index.html',s=>s.replaceAll('mobile12','mobile13'))
 const hash=require('crypto').createHash('sha256')
 for(const f of fs.readdirSync(base))if(fs.statSync(base+f).isFile())hash.update(fs.readFileSync(base+f))
 edit('sw.js',s=>s.split("self.addEventListener('fetch'")[0].replace('shell-v4','shell-'+hash.digest('hex').slice(0,12)).replace('cache.addAll(SHELL)',"cache.addAll(SHELL.map(p=>new Request(p,{cache:'reload'})))")+
