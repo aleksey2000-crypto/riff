@@ -20,6 +20,33 @@
     audio.preload = 'auto';
   }
 
+  function bindCoverSwipe() {
+    var cover = document.getElementById('playbar-artwork-wrapper');
+    if (!cover || cover.dataset.riffSwipeBound === '1') return;
+    cover.dataset.riffSwipeBound = '1';
+    var startX = 0;
+    var startY = 0;
+    var pointerId = null;
+    cover.addEventListener('pointerdown', function (event) {
+      if (event.pointerType === 'mouse' || event.button !== 0) return;
+      startX = event.clientX;
+      startY = event.clientY;
+      pointerId = event.pointerId;
+    }, { passive: true });
+    cover.addEventListener('pointerup', function (event) {
+      if (pointerId === null || event.pointerId !== pointerId) return;
+      pointerId = null;
+      var dx = event.clientX - startX;
+      var dy = event.clientY - startY;
+      if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+      var target = document.getElementById(dx < 0 ? 'btn-next' : 'btn-prev');
+      if (target && !target.disabled) target.click();
+    }, { passive: true });
+    cover.addEventListener('pointercancel', function () { pointerId = null; }, { passive: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindCoverSwipe, { once: true });
+  else bindCoverSwipe();
+
   function addIosInstallHint() {
     var ua = navigator.userAgent || '';
     var isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
