@@ -126,7 +126,7 @@ html {
 }
 
 body {
-  background: var(--md-sys-color-background) !important;
+  background: #000 !important;
   color: var(--md-sys-color-on-surface);
   position: absolute;
   inset: 0;
@@ -1123,7 +1123,7 @@ body.perf .app-icon-option-box {
 
 .main-content {
   flex: 1;
-  background: var(--md-sys-color-surface-container-low);
+  background: #000;
   border-radius: 28px;
   overflow-y: auto;
   overflow-x: hidden;
@@ -3492,7 +3492,7 @@ body.perf .lyric-gap-bars .gap-bar {
   left: 16px;
   right: 16px;
   height: 88px;
-  background: var(--md-sys-color-surface-container) !important;
+  background: #000 !important;
   border-radius: 28px !important;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
