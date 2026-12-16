@@ -403,6 +403,11 @@ window.riffMobile=function(s,p){
  $('#rmGear').onclick=()=>show(3);$('#rmOpen').onclick=()=>{full.classList.remove('rmClosing');full.hidden=false;full.classList.remove('rmOpening');void full.offsetWidth;full.classList.add('rmOpening');update()};$('#rmClose').onclick=closePlayer;
  $('#rmQueue').onclick=()=>{closePlayer();show(4)};
  $('#rmText').onclick=()=>{const opening=lyrics.hidden;lyrics.hidden=!opening;full.classList.toggle('karaoke',opening);const hasLines=!!s.syncedLyrics?.some(line=>line.text?.trim());$('#rmArt').hidden=opening&&hasLines;lyrics.classList.toggle('rmLyricsEmpty',opening&&!hasLines);$('#rmText').setAttribute('aria-pressed',String(opening));$('#rmText').setAttribute('aria-label',opening?'Скрыть текст песни':'Показать текст песни');active=-2;update()};
+ const swipeCover=$('#rmArt');
+ if(swipeCover&&!swipeCover.dataset.riffSwipe){swipeCover.dataset.riffSwipe='1';swipeCover.style.touchAction='pan-y';let sx=0,sy=0,tracking=false;
+  swipeCover.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;sx=e.clientX;sy=e.clientY;tracking=true;try{swipeCover.setPointerCapture(e.pointerId)}catch{}},{passive:true});
+  swipeCover.addEventListener('pointerup',e=>{if(!tracking)return;tracking=false;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)<36||Math.abs(dx)<Math.abs(dy)*1.15)return;dx<0?p.playNext():p.playPrev()},{passive:true});
+  swipeCover.addEventListener('pointercancel',()=>{tracking=false},{passive:true});}
  $('#rmRepeat').onclick=()=>{window.toggleRepeat();update()};
  $('#rmHeart').onclick=()=>{p.toggleFavoriteTrack(s.currentTrack);update();if(tab===2)show(2)};
  root.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>({play:p.togglePlayPause,next:p.playNext,prev:p.playPrev}[b.dataset.action])());
