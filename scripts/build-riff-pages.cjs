@@ -53,7 +53,7 @@ html = html.replace('</head>', [
 ].join('\n'));
 html = html.replaceAll('../../assets/', './assets/');
 html = html.replaceAll('./assets/riff.svg', './assets/riff-web-mark.png');
-html = replaceRequired(html, '  <script src="app.js"></script>', '  <script src="riff-web-bridge.js?v=16"></script>\n  <script src="app.js?v=17"></script>\n  <script src="mobile-web.js?v=17"></script>', 'web bridge');
+html = replaceRequired(html, '  <script src="app.js"></script>', '  <script src="riff-web-bridge.js?v=17"></script>\n  <script src="app.js?v=17"></script>\n  <script src="mobile-web.js?v=17"></script>', 'web bridge');
 fs.writeFileSync(path.join(output, 'index.html'), html);
 
 for (const name of ['app.js', 'styles.css']) {
@@ -198,7 +198,7 @@ fs.writeFileSync(path.join(output, 'manifest.webmanifest'), JSON.stringify({
 }, null, 2));
 fs.writeFileSync(path.join(output, 'sw.js'), [
   "'use strict';",
-  "var CACHE = 'riff-music-shell-v20';",
+  "var CACHE = 'riff-music-shell-v21';",
   "var SHELL = ['./', './index.html', './styles.css', './mobile-web.css', './app.js', './audio.js', './defaults.json', './lyrics-rtl.js', './shapes.js', './track-sort.js', './riff-web-bridge.js', './mobile-web.js', './oauth-callback.html', './oauth-callback.js', './manifest.webmanifest', './assets/hls.min.js', './assets/riff-web-mark.png', './assets/riff-app-icon-v2.png'];",
   "self.addEventListener('install', function (event) { event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.addAll(SHELL); }).then(function () { return self.skipWaiting(); })); });",
   "self.addEventListener('activate', function (event) { event.waitUntil(caches.keys().then(function (keys) { return Promise.all(keys.filter(function (key) { return key.indexOf('riff-music-shell-') === 0 && key !== CACHE; }).map(function (key) { return caches.delete(key); })); }).then(function () { return self.clients.claim(); })); });",
