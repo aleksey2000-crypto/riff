@@ -17,6 +17,9 @@ for (const name of ['index.html', 'app.js', 'audio.js', 'defaults.json', 'lyrics
   fs.copyFileSync(path.join(renderer, name), path.join(output, name));
 }
 fs.cpSync(assets, path.join(output, 'assets'), { recursive: true });
+for (const name of ['icon.png', 'icon-512x512.png', 'icon-1024.png']) {
+  fs.copyFileSync(path.join(assets, 'riff-web-mark.png'), path.join(output, 'assets', name));
+}
 
 const replaceRequired = (value, search, replacement, label) => {
   if (!value.includes(search)) throw new Error('Could not prepare ' + label + ': source pattern not found.');
@@ -48,12 +51,13 @@ html = html.replace('</head>', [
   '</head>'
 ].join('\n'));
 html = html.replaceAll('../../assets/', './assets/');
+html = html.replaceAll('./assets/riff.svg', './assets/riff-web-mark.png');
 html = replaceRequired(html, '  <script src="app.js"></script>', '  <script src="riff-web-bridge.js"></script>\n  <script src="app.js"></script>\n  <script src="mobile-web.js"></script>', 'web bridge');
 fs.writeFileSync(path.join(output, 'index.html'), html);
 
 for (const name of ['app.js', 'styles.css']) {
   const file = path.join(output, name);
-  let contents = fs.readFileSync(file, 'utf8').replaceAll('../../assets/', './assets/');
+  let contents = fs.readFileSync(file, 'utf8').replaceAll('../../assets/', './assets/').replaceAll('./assets/riff.svg', './assets/riff-web-mark.png');
   if (name === 'app.js') {
     contents = replaceRequired(contents,
       '  function startCrossfadeTailFromCurrent(fadeSec) {\n    if (!el.nativeAudio || !el.nativeAudio.src || el.nativeAudio.paused) return;',
@@ -178,8 +182,8 @@ fs.writeFileSync(path.join(output, 'manifest.webmanifest'), JSON.stringify({
 }, null, 2));
 fs.writeFileSync(path.join(output, 'sw.js'), [
   "'use strict';",
-  "var CACHE = 'riff-music-shell-v4';",
-  "var SHELL = ['./', './index.html', './styles.css', './mobile-web.css', './app.js', './audio.js', './defaults.json', './lyrics-rtl.js', './shapes.js', './track-sort.js', './riff-web-bridge.js', './mobile-web.js', './oauth-callback.html', './oauth-callback.js', './manifest.webmanifest', './assets/hls.min.js', './assets/riff.svg', './assets/icon.png', './assets/icon-512x512.png'];",
+  "var CACHE = 'riff-music-shell-v5';",
+  "var SHELL = ['./', './index.html', './styles.css', './mobile-web.css', './app.js', './audio.js', './defaults.json', './lyrics-rtl.js', './shapes.js', './track-sort.js', './riff-web-bridge.js', './mobile-web.js', './oauth-callback.html', './oauth-callback.js', './manifest.webmanifest', './assets/hls.min.js', './assets/riff-web-mark.png', './assets/icon.png', './assets/icon-512x512.png'];",
   "self.addEventListener('install', function (event) { event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.addAll(SHELL); }).then(function () { return self.skipWaiting(); })); });",
   "self.addEventListener('activate', function (event) { event.waitUntil(caches.keys().then(function (keys) { return Promise.all(keys.filter(function (key) { return key.indexOf('riff-music-shell-') === 0 && key !== CACHE; }).map(function (key) { return caches.delete(key); })); }).then(function () { return self.clients.claim(); })); });",
   "self.addEventListener('fetch', function (event) { var request = event.request; var url = new URL(request.url); if (request.method !== 'GET' || url.origin !== self.location.origin) return; if (request.mode === 'navigate') { event.respondWith(fetch(request).then(function (response) { var copy = response.clone(); caches.open(CACHE).then(function (cache) { cache.put('./index.html', copy); }); return response; }).catch(function () { return caches.match('./index.html'); })); return; } if (url.pathname.indexOf(new URL('./', self.registration.scope).pathname) !== 0) return; event.respondWith(caches.match(request).then(function (cached) { return cached || fetch(request).then(function (response) { if (response.ok) { var copy = response.clone(); caches.open(CACHE).then(function (cache) { cache.put(request, copy); }); } return response; }); })); });"
