@@ -48,7 +48,7 @@ html = html.replace('</head>', [
   '  <link rel="icon" href="./assets/riff-app-icon-v2.png">',
   '  <link rel="apple-touch-icon" href="./assets/riff-app-icon-v2.png">',
   '  <link rel="stylesheet" href="./mobile-web.css">',
-  '  <script>document.documentElement.lang="ru";document.documentElement.classList.add("riff-web");try{if(!localStorage.getItem("riff_ui_lang"))localStorage.setItem("riff_ui_lang","ru");if(!localStorage.getItem("riff_platform"))localStorage.setItem("riff_platform","ytmusic");if(!localStorage.getItem("riff_sidebar_width"))localStorage.setItem("riff_sidebar_width","84");if(!localStorage.getItem("riff_home_next_to_search"))localStorage.setItem("riff_home_next_to_search","0")}catch(_){}</script>',
+  '  <script>document.documentElement.lang="ru";document.documentElement.classList.add("riff-web");try{if(!localStorage.getItem("riff_ui_lang"))localStorage.setItem("riff_ui_lang","ru");localStorage.setItem("riff_platform","ytmusic");if(!localStorage.getItem("riff_sidebar_width"))localStorage.setItem("riff_sidebar_width","84");if(!localStorage.getItem("riff_home_next_to_search"))localStorage.setItem("riff_home_next_to_search","0")}catch(_){}</script>',
   '</head>'
 ].join('\n'));
 html = html.replaceAll('../../assets/', './assets/');
@@ -82,6 +82,15 @@ for (const name of ['app.js', 'styles.css']) {
       "    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLastPlaybackState(); }, { capture: true });",
       '  }'
     ].join('\n'));
+  }
+  if (name === 'app.js') {
+    contents = replaceRequired(contents,
+      "  function setPlatform(platform, triggerSearch = true) {\n    if (platform === 'youtube')",
+      "  function setPlatform(platform, triggerSearch = true) {\n    if (document.documentElement.classList.contains('riff-web')) platform = 'ytmusic';\n    if (platform === 'youtube')",
+      'YouTube Music only source');
+    const recommendationSourceCount = (contents.match(/platform: 'youtube',/g) || []).length;
+    if (recommendationSourceCount !== 6) throw new Error('Expected 6 YouTube recommendation payloads; found ' + recommendationSourceCount);
+    contents = contents.replaceAll("platform: 'youtube',", "platform: 'ytmusic',");
   }
   fs.writeFileSync(file, contents);
 }
@@ -130,7 +139,7 @@ bridge = bridge.replace(loginPattern, [
   "    },",
   "    cloudLogout:"
 ].join('\n'));
-bridge = bridge.replace("  var callbacks = { auth: [], favorites: [], visibility: [], media: [], youtube: [] };", "  var callbacks = { auth: [], favorites: [], visibility: [], media: [], youtube: [] };\n  var oauthPopup = null;\n  if (!rawGet.call(localStorage, 'riff_ui_lang')) rawSet.call(localStorage, 'riff_ui_lang', 'ru');\n  if (!rawGet.call(localStorage, 'riff_platform')) rawSet.call(localStorage, 'riff_platform', 'ytmusic');");
+bridge = bridge.replace("  var callbacks = { auth: [], favorites: [], visibility: [], media: [], youtube: [] };", "  var callbacks = { auth: [], favorites: [], visibility: [], media: [], youtube: [] };\n  var oauthPopup = null;\n  if (!rawGet.call(localStorage, 'riff_ui_lang')) rawSet.call(localStorage, 'riff_ui_lang', 'ru');\n  rawSet.call(localStorage, 'riff_platform', 'ytmusic');");
 bridge = bridge.replace("  window.addEventListener('message', async function (eventMessage) {\n    if (eventMessage.origin !== location.origin || !eventMessage.data || eventMessage.data.type !== 'riff-oauth') return;", "  window.addEventListener('message', async function (eventMessage) {\n    if (eventMessage.origin !== location.origin || eventMessage.source !== oauthPopup || !eventMessage.data || eventMessage.data.type !== 'riff-oauth') return;");
 const messagePattern = /  window\.addEventListener\('message', async function \(eventMessage\) \{[\s\S]*?\n  \}\);/;
 if (!messagePattern.test(bridge)) throw new Error('Could not prepare the GitHub callback listener.');
@@ -173,6 +182,12 @@ bridge = replaceRequired(bridge, "  window.addEventListener('riff-tv-media', fun
 fs.writeFileSync(path.join(output, 'riff-web-bridge.js'), bridge);
 
 fs.writeFileSync(path.join(output, 'mobile-web.css'), fs.readFileSync(path.join(__dirname, 'riff-mobile-web.css'), 'utf8'));
+fs.appendFileSync(path.join(output, 'mobile-web.css'), [
+  '',
+  'html.riff-web #platform-yt, html.riff-web #platform-sc, html.riff-web #engine-api-menu .m3-dropdown-option[data-value="youtube"], html.riff-web #engine-api-menu .m3-dropdown-option[data-value="soundcloud"], html.riff-web #select-engine-api option[value="youtube"], html.riff-web #select-engine-api option[value="soundcloud"], html.riff-web #setting-show-yt-platform, html.riff-web #card-yt-import, html.riff-web #card-sc-import, html.riff-web .btn-open-link-import[data-platform="youtube"], html.riff-web .btn-open-link-import[data-platform="soundcloud"], html.riff-web .cpm-service-row[data-platform="youtube"], html.riff-web .cpm-service-row[data-platform="soundcloud"] { display: none !important; }',
+  'html.riff-web #platform-ytm { display: flex !important; }'
+].join('\n'));
+
 fs.writeFileSync(path.join(output, 'mobile-web.js'), fs.readFileSync(path.join(__dirname, 'riff-mobile-web.js'), 'utf8'));
 fs.writeFileSync(path.join(output, 'oauth-callback.html'), fs.readFileSync(path.join(__dirname, 'riff-oauth-callback.html'), 'utf8'));
 fs.writeFileSync(path.join(output, 'oauth-callback.js'), fs.readFileSync(path.join(__dirname, 'riff-oauth-callback.js'), 'utf8'));
