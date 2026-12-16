@@ -27,7 +27,7 @@ edit('app.js',s=>s
 .replace("const MEDIA_GROUP =", "const bindAction=(name,fn)=>{try{navigator.mediaSession.setActionHandler(name,fn)}catch{}}; const MEDIA_GROUP =")
 .replace('if (!state.isPlaying) playSmooth();', 'if (!state.isPlaying) togglePlayPause();')
 .replace('      code.focus();', '      if (innerWidth>760) code.focus();')
-.replace('      gate.remove();', '      gate.remove(); window.riffMobile?.(state, {playTrack,playNext,playPrev,togglePlayPause,toggleFavoriteTrack,toggleBlockTrack,isTrackBlocked,isTrackFavorited,refreshDevices,switchDevice,getTrackThumbUrl,openSettingsModal,isSameTrack,fetchPersonalVibe,switchView});')
+.replace('      gate.remove();', '      gate.remove(); window.riffMobile?.(state, {playTrack,playNext,playPrev,togglePlayPause,toggleFavoriteTrack,toggleBlockTrack,isTrackBlocked,refreshDevices,switchDevice,getTrackThumbUrl,openSettingsModal,isSameTrack,fetchPersonalVibe,switchView});')
 .replace('  async function loadHomePage(isRefresh = false) {', '  async function loadHomePage(isRefresh = false) { if (!window.__riffMusicReady) return false;')
 .replace(/if \(uniqueTracks.length < 5\) \{\s*try \{\s*const hotRes[^]*?(?=if \(uniqueTracks.length === 0\))/, '')
 .replace('.then((synced) => window.__riffApplySharedMusic?.(synced))', '.then((synced) => {window.__riffApplySharedMusic?.(synced); window.__riffMusicReady=true; window.dispatchEvent(new Event("riff-library")); if (state.history?.length || state.favorites?.length) fetchPersonalVibe(true);})')
