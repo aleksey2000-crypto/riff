@@ -16197,6 +16197,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function prefetchVisibleTracks(tracks) {
+    if (document.documentElement.classList.contains('riff-web')) return;
     if (!Array.isArray(tracks) || !tracks.length) return;
     tracks
       .filter(track => track && track.platform === 'soundcloud')

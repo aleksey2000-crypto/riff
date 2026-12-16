@@ -18,7 +18,7 @@ window.riffMobile=function(s,p){
  document.body.appendChild(root);
  const $=sel=>root.querySelector(sel),bar=$('#rmBar'),full=$('#rmFull'),list=$('#rmRows'),lyrics=$('#rmLyrics'),seek=$('input[type=range]');
  const tabs=[...root.querySelectorAll('nav button')];
- let tab=0,serial=0,cur,lines,active,drag=false,signature='',waveRefreshPromise=null,waveRefreshAgain=false,waveRenderAfter=false,wasWaveActive=!!s.myWaveActive;
+ let tab=0,serial=0,cur,lines,active,drag=false,signature='',waveRefreshPromise=null,waveRefreshAgain=false,waveRenderAfter=false,wasWaveActive=!!s.myWaveActive,prefetchBudget=1;
  const label=t=>t.title||t.name||'Без названия';
  const cover=t=>p.getTrackThumbUrl(t)||t.artwork||'./assets/icon.png';
  function artwork(img,t){
@@ -38,8 +38,10 @@ window.riffMobile=function(s,p){
  function button(text,fn){let b=item('button',text);b.onclick=fn;return b}
  function tracks(rows,context){
    const q=(rows||[]).filter(Boolean).map(t=>({...t,platform:t.platform||t.source||'ytmusic',url:t.url||t.uri||'',thumbnail:cover(t)}));
+   const prefetchLimit=Math.min(context==='search'?2:1,prefetchBudget);
+   prefetchBudget-=prefetchLimit;
    q.forEach((t,i)=>{
-     if(i<2&&navigator.onLine!==false&&window.__riffPrefetchTrack){
+     if(i<prefetchLimit&&navigator.onLine!==false&&window.__riffPrefetchTrack){
        window.__riffPrefetchTrack(t).then(()=>{
          const original=rows?.[i];
          if(original&&t._preloadedStreamUrl){original._preloadedStreamUrl=t._preloadedStreamUrl;original._preloadedAt=t._preloadedAt;original._preloadedStreamQuality=t._preloadedStreamQuality;original.resolvedYtId=t.resolvedYtId||original.resolvedYtId}
@@ -381,6 +383,7 @@ window.riffMobile=function(s,p){
  }
 
  async function show(n,submitted=false,skipWaveRefresh=false){
+   prefetchBudget=n===1?2:1;
    clearTimeout(delay);root.dataset.page=n;titlebar.hidden=n===0;up.hidden=n!==7;settings.hidden=n!==3;
    cancelAnimationFrame(frame);
    root.classList.toggle('home',n===0);root.classList.toggle('charts',n===5);root.classList.remove('scrolled');
