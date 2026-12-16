@@ -81,6 +81,7 @@ for (const [file,markers] of Object.entries({'app.js':['connectVideoClock(run)',
 }
 edit('app.js',s=>s.replace('http://127.0.0.1:${state.serverPort}/api/image-proxy?', 'https://92.5.154.152.nip.io/api/riff/tv/engine/api/image-proxy?'))
 edit('index.html',s=>s.replaceAll('1215d','mobile7').replaceAll('mobile6','mobile7'))
+edit('index.html',s=>s.replaceAll('mobile7','mobile8'))
 const hash=require('crypto').createHash('sha256')
 for(const f of fs.readdirSync(base))if(fs.statSync(base+f).isFile())hash.update(fs.readFileSync(base+f))
 edit('sw.js',s=>s.split("self.addEventListener('fetch'")[0].replace('shell-v4','shell-'+hash.digest('hex').slice(0,12)).replace('cache.addAll(SHELL)',"cache.addAll(SHELL.map(p=>new Request(p,{cache:'reload'})))")+

@@ -440,7 +440,7 @@ window.riffMobile=function(s,p){
    }
    const target=document.getElementById('riff-device-target');if(target?.selectedOptions?.[0])$('#rmOutputName').textContent=target.selectedOptions[0].textContent.replace(/\s*[·•].*$/,'');
  }
- setInterval(()=>{if(document.hidden||root.hidden||!root.offsetWidth)return;update();let key=[s.vibeTracks?.[0]?.id,s.vibeTracks.length,s.favorites.length,s.history.length,s.playlists?.length,s.history[0]?.id,window.__riffMusicReady].join();if(key!==signature){signature=key;if(tab===0||tab===2||tab===3){const y=main.scrollTop;show(tab);main.scrollTop=y}}},600);
+ setInterval(()=>{if(document.hidden||root.hidden||!root.offsetWidth)return;update();let key=[s.vibeTracks?.[0]?.id,s.vibeTracks.length,s.favorites.length,s.history.length,s.playlists?.length,s.history[0]?.id,window.__riffMusicReady].join();if(key!==signature){signature=key;if(tab===0||tab===2||tab===3){const y=main.scrollTop;show(tab,false,true);main.scrollTop=y}}},600);
  ['playing','pause','seeked','loadedmetadata'].forEach(e=>audio.addEventListener(e,update));
  show(0);update();
 }
