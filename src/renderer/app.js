@@ -7531,7 +7531,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!state._mediaSessionWasPlaying) return false;
     if (cfTailAudio && !cfTailAudio.paused && cfTailAudio.src) {
       if (cfTailTimer) { clearInterval(cfTailTimer); cfTailTimer = null; }
-      cfTailAudio.volume = 0.001;
+      cfTailAudio.volume = 0.01;
       state._mediaSessionBridgeActive = true;
       state._mediaSessionBridgeStopAfter = performance.now() + 1800;
       return true;
@@ -7550,7 +7550,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       cfTailAudio.preload = 'auto';
       cfTailAudio.src = source;
       cfTailAudio.playbackRate = audio.playbackRate || 1;
-      cfTailAudio.volume = 0.001;
+      cfTailAudio.volume = 0.01;
       const position = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
       const restorePosition = () => {
         if (!state._mediaSessionBridgeActive || !cfTailAudio || cfTailAudio.src !== source) return;
