@@ -44,16 +44,16 @@ html = html.replace('</head>', [
   '  <meta name="apple-mobile-web-app-capable" content="yes">',
   '  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
   '  <meta name="apple-mobile-web-app-title" content="Riff Music">',
-  '  <link rel="manifest" href="./manifest.webmanifest?v=18">',
+  '  <link rel="manifest" href="./manifest.webmanifest?v=19">',
   '  <link rel="icon" href="./assets/riff-app-icon-v2.png">',
   '  <link rel="apple-touch-icon" href="./assets/riff-app-icon-v2.png">',
-  '  <link rel="stylesheet" href="./mobile-web.css?v=18">',
+  '  <link rel="stylesheet" href="./mobile-web.css?v=19">',
   '  <script>document.documentElement.lang="ru";document.documentElement.classList.add("riff-web");try{if(!localStorage.getItem("riff_ui_lang"))localStorage.setItem("riff_ui_lang","ru");localStorage.setItem("riff_platform","ytmusic");if(!localStorage.getItem("riff_sidebar_width"))localStorage.setItem("riff_sidebar_width","84");if(!localStorage.getItem("riff_home_next_to_search"))localStorage.setItem("riff_home_next_to_search","0")}catch(_){}</script>',
   '</head>'
 ].join('\n'));
 html = html.replaceAll('../../assets/', './assets/');
 html = html.replaceAll('./assets/riff.svg', './assets/riff-web-mark.png');
-html = replaceRequired(html, '  <script src="app.js"></script>', '  <script src="riff-web-bridge.js?v=18"></script>\n  <script src="app.js?v=18"></script>\n  <script src="mobile-web.js?v=18"></script>', 'web bridge');
+html = replaceRequired(html, '  <script src="app.js"></script>', '  <script src="riff-web-bridge.js?v=19"></script>\n  <script src="app.js?v=19"></script>\n  <script src="mobile-web.js?v=19"></script>', 'web bridge');
 fs.writeFileSync(path.join(output, 'index.html'), html);
 
 for (const name of ['app.js', 'styles.css']) {
@@ -194,7 +194,7 @@ fs.writeFileSync(path.join(output, 'oauth-callback.js'), fs.readFileSync(path.jo
 fs.writeFileSync(path.join(output, 'manifest.webmanifest'), JSON.stringify({
   id: './', name: 'Riff Music', short_name: 'Riff', description: 'Музыка, плейлисты и тексты песен.',
   start_url: './', scope: './', display: 'standalone', orientation: 'portrait', background_color: '#0b0b0e', theme_color: '#0b0b0e',
-  icons: [{ src: './assets/riff-app-icon-v2.png?v=18', sizes: '1024x1024', type: 'image/png', purpose: 'any maskable' }]
+  icons: [{ src: './assets/riff-app-icon-v2.png?v=19', sizes: '1024x1024', type: 'image/png', purpose: 'any maskable' }]
 }, null, 2));
 fs.writeFileSync(path.join(output, 'sw.js'), [
   "'use strict';",

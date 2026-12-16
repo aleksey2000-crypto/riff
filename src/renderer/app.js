@@ -7914,8 +7914,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     state.loadToken++;
     const currentToken = state.loadToken;
+    const pendingTrackPreload = nextTrackPreloadPromises.get(track);
     const currentStreamPreload = track.platform !== 'local' && !track.isCached && !isStaticTikTokTrack(track) && !track._preloadedStreamUrl
-      ? preloadTrackStream(track, false) : null;
+      ? (pendingTrackPreload || preloadTrackStream(track, false)) : null;
 
     if (state.currentAbortController) {
       state.currentAbortController.abort();
