@@ -7481,10 +7481,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     return prefetchTrackStreamOnce(nextTrack);
   }
 
-  async function preloadTrackStream(nextTrack) {
+  async function preloadTrackStream(nextTrack, warmAudio = true) {
     const curQuality = localStorage.getItem('riff_audio_quality') || 'medium';
     if (nextTrack._preloadedStreamUrl && nextTrack._preloadedStreamQuality === curQuality) {
-      warmUpNextAudioBuffer(nextTrack._preloadedStreamUrl);
+      if (warmAudio) warmUpNextAudioBuffer(nextTrack._preloadedStreamUrl);
       return;
     }
     try {
@@ -7507,7 +7507,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (data.resolvedId && /^[a-zA-Z0-9_-]{11}$/.test(data.resolvedId)) {
           nextTrack.resolvedYtId = data.resolvedId;
         }
-        warmUpNextAudioBuffer(data.streamUrl);
+        if (warmAudio) warmUpNextAudioBuffer(data.streamUrl);
       }
     } catch (_) {}
   }
@@ -7914,6 +7914,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     state.loadToken++;
     const currentToken = state.loadToken;
+    const currentStreamPreload = track.platform !== 'local' && !track.isCached && !isStaticTikTokTrack(track) && !track._preloadedStreamUrl
+      ? preloadTrackStream(track, false) : null;
 
     if (state.currentAbortController) {
       state.currentAbortController.abort();
@@ -8077,6 +8079,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!track._preloadedStreamUrl && streamWarmup) await streamWarmup;
       if (currentToken !== state.loadToken) return;
 
+      if (currentStreamPreload) {
+        await currentStreamPreload;
+        if (currentToken !== state.loadToken) return;
+      }
       if (track._preloadedStreamUrl && !(track._errorRetryStage > 0)) {
         const preloadedUrl = track._preloadedStreamUrl;
         delete track._preloadedStreamUrl;
