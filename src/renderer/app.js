@@ -13891,6 +13891,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       state.isLoadingTrack = false;
       clearPlaybackStallTimer();
       state.isPlaying = true;
+      updateMediaSession(state.currentTrack);
       state.consecutivePlayFailures = 0;
       if (state.currentTrack) state.currentTrack._retryCount = 0;
       preloadedTrack10sFired = true;
@@ -13994,7 +13995,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     el.nativeAudio.addEventListener('pause', () => {
-      if (state.isLoadingTrack || activeStreamRecovery) return;
+      if (state.isLoadingTrack || activeStreamRecovery || !el.nativeAudio.paused) return;
       clearPlaybackStallTimer();
       isPauseFading = false;
       emitPluginEvent('pause');
