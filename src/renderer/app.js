@@ -7523,6 +7523,50 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (cfTailAudio) {
       try { cfTailAudio.pause(); cfTailAudio.removeAttribute('src'); cfTailAudio.load(); } catch (_) {}
     }
+    state._mediaSessionBridgeActive = false;
+  }
+  function startMediaSessionSwitchBridge() {
+    const audio = el.nativeAudio;
+    if (!state._mediaSessionWasPlaying) return false;
+    if (cfTailAudio && !cfTailAudio.paused && cfTailAudio.src) {
+      if (cfTailTimer) { clearInterval(cfTailTimer); cfTailTimer = null; }
+      cfTailAudio.volume = 0.001;
+      state._mediaSessionBridgeActive = true;
+      return true;
+    }
+    if (!audio || audio.paused) return false;
+    const source = audio.currentSrc || audio.src;
+    if (!source) return false;
+    try {
+      if (!cfTailAudio) cfTailAudio = new Audio();
+      else {
+        cfTailAudio.pause();
+        cfTailAudio.removeAttribute('src');
+        cfTailAudio.load();
+      }
+      cfTailAudio.removeAttribute('crossorigin');
+      cfTailAudio.preload = 'auto';
+      cfTailAudio.src = source;
+      cfTailAudio.playbackRate = audio.playbackRate || 1;
+      cfTailAudio.volume = 0.001;
+      const position = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+      const restorePosition = () => {
+        if (!state._mediaSessionBridgeActive || !cfTailAudio || cfTailAudio.src !== source) return;
+        try { if (position > 0 && Number.isFinite(cfTailAudio.duration) && position < cfTailAudio.duration) cfTailAudio.currentTime = position; } catch (_) {}
+      };
+      cfTailAudio.addEventListener('loadedmetadata', restorePosition, { once: true });
+      state._mediaSessionBridgeActive = true;
+      const started = cfTailAudio.play();
+      if (started && typeof started.catch === 'function') {
+        started.catch(() => {
+          if (state._mediaSessionBridgeActive) stopCrossfadeTail();
+        });
+      }
+      return true;
+    } catch (_) {
+      state._mediaSessionBridgeActive = false;
+      return false;
+    }
   }
   function startCrossfadeTailFromCurrent(fadeSec) {
     if (!el.nativeAudio || !el.nativeAudio.src || el.nativeAudio.paused) return;
@@ -7531,8 +7575,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     stopCrossfadeTail();
     if (!cfTailAudio) {
       cfTailAudio = new Audio();
-      cfTailAudio.crossOrigin = 'anonymous';
     }
+    cfTailAudio.crossOrigin = 'anonymous';
     const startVol = state.isMuted ? 0 : Math.max(0, Math.min(1, state.volume * state.volume * (state.audioSettings?.volume || 1)));
     if (startVol <= 0.01) return;
     try {
@@ -7735,6 +7779,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       state._mediaSessionPriorVolume = priorVolume;
       state._mediaSessionTransitionVolume = true;
       el.nativeAudio.volume = 0;
+      startMediaSessionSwitchBridge();
     }
     state.isLoadingTrack = true;
     resetLevelWatcher();
@@ -8012,6 +8057,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           state.isLoadingTrack = false;
           state.isPlaying = false;
           state._mediaSessionWasPlaying = false;
+          stopCrossfadeTail();
           restoreTrackSwitchAudio();
           updateMediaSession();
           updatePlayPauseButton(false, false);
@@ -8123,6 +8169,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         state.isLoadingTrack = false;
         state.isPlaying = false;
         state._mediaSessionWasPlaying = false;
+        stopCrossfadeTail();
         restoreTrackSwitchAudio();
         updateMediaSession();
         updatePlayPauseButton(false, false);
@@ -8158,6 +8205,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (currentToken !== state.loadToken) return;
       state.isLoadingTrack = false;
       state._mediaSessionWasPlaying = false;
+      stopCrossfadeTail();
       restoreTrackSwitchAudio();
       if (err.name === 'AbortError' && !didTimeoutAbort) return;
       if (currentToken === state.loadToken) {
@@ -13909,6 +13957,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       state.isLoadingTrack = false;
       state._mediaSessionWasPlaying = false;
       restoreTrackSwitchAudio();
+      if (state._mediaSessionBridgeActive) stopCrossfadeTail();
       clearPlaybackStallTimer();
       state.isPlaying = true;
       updateMediaSession(state.currentTrack);
