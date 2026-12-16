@@ -52,7 +52,7 @@ html = html.replace('</head>', [
 ].join('\n'));
 html = html.replaceAll('../../assets/', './assets/');
 html = html.replaceAll('./assets/riff.svg', './assets/riff-web-mark.png');
-html = replaceRequired(html, '  <script src="app.js"></script>', '  <script src="riff-web-bridge.js?v=7"></script>\n  <script src="app.js?v=7"></script>\n  <script src="mobile-web.js?v=7"></script>', 'web bridge');
+html = replaceRequired(html, '  <script src="app.js"></script>', '  <script src="riff-web-bridge.js?v=8"></script>\n  <script src="app.js?v=8"></script>\n  <script src="mobile-web.js?v=8"></script>', 'web bridge');
 fs.writeFileSync(path.join(output, 'index.html'), html);
 
 for (const name of ['app.js', 'styles.css']) {
@@ -166,7 +166,7 @@ const noops = [
   "  api.pickMedia = function () { return new Promise(function (resolve) { var input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*,video/*'; input.onchange = function () { resolve(input.files && input.files[0] ? URL.createObjectURL(input.files[0]) : null); }; input.click(); }); };",
   "  api.listThemes = function () { return Promise.resolve([]); }; api.listPlugins = function () { return Promise.resolve([]); }; api.getAppCss = function () { return Promise.resolve(''); };",
   "  api.onWelcomeResult = function () {}; api.onUpdateAvailable = function () {}; api.onUpdateDownloaded = function () {}; api.onUpdateProgress = function () {}; api.onUpdateReady = function () {}; api.onUpdateError = function () {}; api.onUpdateNotAvailable = function () {};",
-  "  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js?v=7', { scope: './' }).catch(function (error) { console.warn('[Riff] Offline shell unavailable', error); });"
+  "  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js?v=8', { scope: './' }).catch(function (error) { console.warn('[Riff] Offline shell unavailable', error); });"
 ].join('\n');
 bridge = replaceRequired(bridge, "  window.addEventListener('riff-tv-media', function (eventMessage) {", noops + "\n  window.addEventListener('riff-tv-media', function (eventMessage) {", 'web capabilities');
 fs.writeFileSync(path.join(output, 'riff-web-bridge.js'), bridge);
@@ -182,7 +182,7 @@ fs.writeFileSync(path.join(output, 'manifest.webmanifest'), JSON.stringify({
 }, null, 2));
 fs.writeFileSync(path.join(output, 'sw.js'), [
   "'use strict';",
-  "var CACHE = 'riff-music-shell-v7';",
+  "var CACHE = 'riff-music-shell-v8';",
   "var SHELL = ['./', './index.html', './styles.css', './mobile-web.css', './app.js', './audio.js', './defaults.json', './lyrics-rtl.js', './shapes.js', './track-sort.js', './riff-web-bridge.js', './mobile-web.js', './oauth-callback.html', './oauth-callback.js', './manifest.webmanifest', './assets/hls.min.js', './assets/riff-web-mark.png', './assets/icon.png', './assets/icon-512x512.png'];",
   "self.addEventListener('install', function (event) { event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.addAll(SHELL); }).then(function () { return self.skipWaiting(); })); });",
   "self.addEventListener('activate', function (event) { event.waitUntil(caches.keys().then(function (keys) { return Promise.all(keys.filter(function (key) { return key.indexOf('riff-music-shell-') === 0 && key !== CACHE; }).map(function (key) { return caches.delete(key); })); }).then(function () { return self.clients.claim(); })); });",

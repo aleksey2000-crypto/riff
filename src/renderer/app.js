@@ -7524,6 +7524,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       try { cfTailAudio.pause(); cfTailAudio.removeAttribute('src'); cfTailAudio.load(); } catch (_) {}
     }
     state._mediaSessionBridgeActive = false;
+    state._mediaSessionBridgeStopAfter = 0;
   }
   function startMediaSessionSwitchBridge() {
     const audio = el.nativeAudio;
@@ -7532,6 +7533,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (cfTailTimer) { clearInterval(cfTailTimer); cfTailTimer = null; }
       cfTailAudio.volume = 0.001;
       state._mediaSessionBridgeActive = true;
+      state._mediaSessionBridgeStopAfter = performance.now() + 1800;
       return true;
     }
     if (!audio || audio.paused) return false;
@@ -7556,6 +7558,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       };
       cfTailAudio.addEventListener('loadedmetadata', restorePosition, { once: true });
       state._mediaSessionBridgeActive = true;
+      state._mediaSessionBridgeStopAfter = performance.now() + 1800;
       const started = cfTailAudio.play();
       if (started && typeof started.catch === 'function') {
         started.catch(() => {
@@ -13957,7 +13960,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       state.isLoadingTrack = false;
       state._mediaSessionWasPlaying = false;
       restoreTrackSwitchAudio();
-      if (state._mediaSessionBridgeActive) stopCrossfadeTail();
       clearPlaybackStallTimer();
       state.isPlaying = true;
       updateMediaSession(state.currentTrack);
@@ -14194,6 +14196,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (state.isLoadingTrack) return;
       lastKnownAudioTime = el.nativeAudio.currentTime || 0;
       lastAudioTimePerf = performance.now();
+      if (state._mediaSessionBridgeActive && !el.nativeAudio.paused && lastKnownAudioTime > 0 && performance.now() >= (state._mediaSessionBridgeStopAfter || 0)) {
+        stopCrossfadeTail();
+      }
       if (Date.now() - lastPlaybackStateSaveTime >= 5000) {
         lastPlaybackStateSaveTime = Date.now();
         saveLastPlaybackState();
