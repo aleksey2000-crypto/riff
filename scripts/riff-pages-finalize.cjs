@@ -90,5 +90,5 @@ edit('index.html',s=>s.replaceAll('mobile11','mobile12'))
 edit('index.html',s=>s.replaceAll('mobile12','mobile13'))
 const hash=require('crypto').createHash('sha256')
 for(const f of fs.readdirSync(base))if(fs.statSync(base+f).isFile())hash.update(fs.readFileSync(base+f))
-edit('sw.js',s=>s.split("self.addEventListener('fetch'")[0].replace('shell-v4','shell-'+hash.digest('hex').slice(0,12)).replace('cache.addAll(SHELL)',"cache.addAll(SHELL.map(p=>new Request(p,{cache:'reload'})))")+
+edit('sw.js',s=>s.split("self.addEventListener('fetch'")[0].replace(/shell-v\d+/,'shell-'+hash.digest('hex').slice(0,12)).replace('cache.addAll(SHELL)',"cache.addAll(SHELL.map(p=>new Request(p,{cache:'reload'})))")+
 "self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||!u.href.startsWith(self.registration.scope)||u.pathname.endsWith('/oauth-callback.html'))return;const key=r.mode==='navigate'?'./index.html':r;e.respondWith(caches.open(CACHE).then(async c=>await c.match(key,{ignoreSearch:true})||fetch(r)));});")
