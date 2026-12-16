@@ -7518,46 +7518,45 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   let cfTailAudio = null;
   let cfTailTimer = null;
-  function stopCrossfadeTail() {
-    if (cfTailTimer) { clearInterval(cfTailTimer); cfTailTimer = null; }
-    if (cfTailAudio) {
-      try { cfTailAudio.pause(); cfTailAudio.removeAttribute('src'); cfTailAudio.load(); } catch (_) {}
+  let mediaSessionBridgeToneUrl = '';
+  function getMediaSessionBridgeToneUrl() {
+    if (mediaSessionBridgeToneUrl) return mediaSessionBridgeToneUrl;
+    const sampleRate = 8000;
+    const sampleCount = sampleRate;
+    const buffer = new ArrayBuffer(44 + sampleCount * 2);
+    const view = new DataView(buffer);
+    const writeTag = (offset, value) => {
+      for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i));
+    };
+    writeTag(0, 'RIFF');
+    view.setUint32(4, 36 + sampleCount * 2, true);
+    writeTag(8, 'WAVEfmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeTag(36, 'data');
+    view.setUint32(40, sampleCount * 2, true);
+    for (let i = 0; i < sampleCount; i++) {
+      view.setInt16(44 + i * 2, Math.round(96 * Math.sin(2 * Math.PI * 440 * i / sampleRate)), true);
     }
-    state._mediaSessionBridgeActive = false;
-    state._mediaSessionBridgeStopAfter = 0;
+    mediaSessionBridgeToneUrl = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+    return mediaSessionBridgeToneUrl;
   }
-  function startMediaSessionSwitchBridge() {
-    const audio = el.nativeAudio;
-    if (!state._mediaSessionWasPlaying) return false;
-    if (cfTailAudio && !cfTailAudio.paused && cfTailAudio.src) {
-      if (cfTailTimer) { clearInterval(cfTailTimer); cfTailTimer = null; }
-      cfTailAudio.volume = 0.01;
-      state._mediaSessionBridgeActive = true;
-      state._mediaSessionBridgeStopAfter = performance.now() + 1800;
-      return true;
-    }
-    if (!audio || audio.paused) return false;
-    const source = audio.currentSrc || audio.src;
-    if (!source) return false;
+  function startMediaSessionToneBridge() {
+    if (!state._mediaSessionBridgeActive || !cfTailAudio) return false;
     try {
-      if (!cfTailAudio) cfTailAudio = new Audio();
-      else {
-        cfTailAudio.pause();
-        cfTailAudio.removeAttribute('src');
-        cfTailAudio.load();
-      }
+      cfTailAudio.pause();
+      cfTailAudio.removeAttribute('src');
+      cfTailAudio.load();
       cfTailAudio.removeAttribute('crossorigin');
       cfTailAudio.preload = 'auto';
-      cfTailAudio.src = source;
-      cfTailAudio.playbackRate = audio.playbackRate || 1;
+      cfTailAudio.loop = true;
       cfTailAudio.volume = 0.01;
-      const position = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
-      const restorePosition = () => {
-        if (!state._mediaSessionBridgeActive || !cfTailAudio || cfTailAudio.src !== source) return;
-        try { if (position > 0 && Number.isFinite(cfTailAudio.duration) && position < cfTailAudio.duration) cfTailAudio.currentTime = position; } catch (_) {}
-      };
-      cfTailAudio.addEventListener('loadedmetadata', restorePosition, { once: true });
-      state._mediaSessionBridgeActive = true;
+      cfTailAudio.src = getMediaSessionBridgeToneUrl();
       state._mediaSessionBridgeStopAfter = performance.now() + 1800;
       const started = cfTailAudio.play();
       if (started && typeof started.catch === 'function') {
@@ -7566,6 +7565,38 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
       }
       return true;
+    } catch (_) {
+      return false;
+    }
+  }
+  function stopCrossfadeTail() {
+    if (cfTailTimer) { clearInterval(cfTailTimer); cfTailTimer = null; }
+    if (cfTailAudio) {
+      try { cfTailAudio.pause(); cfTailAudio.loop = false; cfTailAudio.removeAttribute('src'); cfTailAudio.load(); } catch (_) {}
+    }
+    state._mediaSessionBridgeActive = false;
+    state._mediaSessionBridgeStopAfter = 0;
+  }
+  function startMediaSessionSwitchBridge() {
+    const audio = el.nativeAudio;
+    if (!state._mediaSessionWasPlaying || !audio || audio.paused) return false;
+    if (!document.documentElement.classList.contains('riff-web') || !/Android/i.test(navigator.userAgent)) return false;
+    if (cfTailAudio && !cfTailAudio.paused && state._mediaSessionBridgeActive) {
+      if (cfTailTimer) { clearInterval(cfTailTimer); cfTailTimer = null; }
+      cfTailAudio.volume = 0.01;
+      state._mediaSessionBridgeActive = true;
+      state._mediaSessionBridgeStopAfter = performance.now() + 1800;
+      return true;
+    }
+    try {
+      if (!cfTailAudio) cfTailAudio = new Audio();
+      else {
+        cfTailAudio.pause();
+        cfTailAudio.removeAttribute('src');
+        cfTailAudio.load();
+      }
+      state._mediaSessionBridgeActive = true;
+      return startMediaSessionToneBridge();
     } catch (_) {
       state._mediaSessionBridgeActive = false;
       return false;
