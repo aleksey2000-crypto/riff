@@ -2843,7 +2843,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const audio = (state.secondaryAudio && !state.secondaryAudio.paused) ? state.secondaryAudio : el.nativeAudio;
     const audioIsPlaying = Boolean(audio && !audio.paused && !audio.ended);
     const switchingTracks = state.isLoadingTrack && state._mediaSessionWasPlaying;
-    return (audioIsPlaying || state.isPlaying || switchingTracks) ? 'playing' : 'paused';
+    return (audioIsPlaying || switchingTracks) ? 'playing' : 'paused';
   }
 
   function updateMediaSession(track) {
