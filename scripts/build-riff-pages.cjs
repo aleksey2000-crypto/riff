@@ -20,6 +20,7 @@ fs.cpSync(assets, path.join(output, 'assets'), { recursive: true });
 for (const name of ['icon.png', 'icon-512x512.png', 'icon-1024.png']) {
   fs.copyFileSync(path.join(assets, 'riff-web-mark.png'), path.join(output, 'assets', name));
 }
+fs.copyFileSync(path.join(assets, 'riff-app-icon-v2.png'), path.join(output, 'assets', 'riff-app-icon-v2.png'));
 
 const replaceRequired = (value, search, replacement, label) => {
   if (!value.includes(search)) throw new Error('Could not prepare ' + label + ': source pattern not found.');
@@ -43,9 +44,9 @@ html = html.replace('</head>', [
   '  <meta name="apple-mobile-web-app-capable" content="yes">',
   '  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
   '  <meta name="apple-mobile-web-app-title" content="Riff Music">',
-  '  <link rel="manifest" href="./manifest.webmanifest">',
-  '  <link rel="icon" href="./assets/icon.png">',
-  '  <link rel="apple-touch-icon" href="./assets/icon-512x512.png">',
+  '  <link rel="manifest" href="./manifest.webmanifest?v=14">',
+  '  <link rel="icon" href="./assets/riff-app-icon-v2.png">',
+  '  <link rel="apple-touch-icon" href="./assets/riff-app-icon-v2.png">',
   '  <link rel="stylesheet" href="./mobile-web.css">',
   '  <script>document.documentElement.lang="ru";document.documentElement.classList.add("riff-web");try{if(!localStorage.getItem("riff_ui_lang"))localStorage.setItem("riff_ui_lang","ru");if(!localStorage.getItem("riff_platform"))localStorage.setItem("riff_platform","ytmusic");if(!localStorage.getItem("riff_sidebar_width"))localStorage.setItem("riff_sidebar_width","84");if(!localStorage.getItem("riff_home_next_to_search"))localStorage.setItem("riff_home_next_to_search","0")}catch(_){}</script>',
   '</head>'
@@ -57,7 +58,7 @@ fs.writeFileSync(path.join(output, 'index.html'), html);
 
 for (const name of ['app.js', 'styles.css']) {
   const file = path.join(output, name);
-  let contents = fs.readFileSync(file, 'utf8').replaceAll('../../assets/', './assets/').replaceAll('./assets/riff.svg', './assets/riff-web-mark.png');
+  let contents = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n').replaceAll('../../assets/', './assets/').replaceAll('./assets/riff.svg', './assets/riff-web-mark.png');
   if (name === 'app.js') {
     contents = replaceRequired(contents,
       '  function startCrossfadeTailFromCurrent(fadeSec) {\n    if (!el.nativeAudio || !el.nativeAudio.src || el.nativeAudio.paused) return;',
@@ -85,7 +86,7 @@ for (const name of ['app.js', 'styles.css']) {
   fs.writeFileSync(file, contents);
 }
 
-let bridge = fs.readFileSync(bridgeSource, 'utf8');
+let bridge = fs.readFileSync(bridgeSource, 'utf8').replace(/\r\n/g, '\n');
 bridge = replaceRequired(bridge, "  var PREFIX = '/api/riff/tv';", "  var API_ORIGIN = 'https://92.5.154.152.nip.io';\n  var PREFIX = API_ORIGIN + '/api/riff/tv';\n  var CALLBACK_URL = new URL('./oauth-callback.html', location.href).toString();", 'API address');
 bridge = bridge.replaceAll("'riff_tv_session_v1'", "'riff_web_session_v1'").replaceAll("'riff_tv_device_id_v1'", "'riff_web_device_id_v1'").replaceAll("'riff_tv_oauth_v1'", "'riff_web_oauth_v1'");
 bridge = replaceRequired(bridge,
@@ -178,12 +179,12 @@ fs.writeFileSync(path.join(output, 'oauth-callback.js'), fs.readFileSync(path.jo
 fs.writeFileSync(path.join(output, 'manifest.webmanifest'), JSON.stringify({
   id: './', name: 'Riff Music', short_name: 'Riff', description: 'Музыка, плейлисты и тексты песен.',
   start_url: './', scope: './', display: 'standalone', orientation: 'portrait', background_color: '#0b0b0e', theme_color: '#0b0b0e',
-  icons: [{ src: './assets/icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }, { src: './assets/icon-1024.png', sizes: '1024x1024', type: 'image/png', purpose: 'any' }]
+  icons: [{ src: './assets/riff-app-icon-v2.png?v=14', sizes: '1024x1024', type: 'image/png', purpose: 'any maskable' }]
 }, null, 2));
 fs.writeFileSync(path.join(output, 'sw.js'), [
   "'use strict';",
-  "var CACHE = 'riff-music-shell-v13';",
-  "var SHELL = ['./', './index.html', './styles.css', './mobile-web.css', './app.js', './audio.js', './defaults.json', './lyrics-rtl.js', './shapes.js', './track-sort.js', './riff-web-bridge.js', './mobile-web.js', './oauth-callback.html', './oauth-callback.js', './manifest.webmanifest', './assets/hls.min.js', './assets/riff-web-mark.png', './assets/icon.png', './assets/icon-512x512.png'];",
+  "var CACHE = 'riff-music-shell-v14';",
+  "var SHELL = ['./', './index.html', './styles.css', './mobile-web.css', './app.js', './audio.js', './defaults.json', './lyrics-rtl.js', './shapes.js', './track-sort.js', './riff-web-bridge.js', './mobile-web.js', './oauth-callback.html', './oauth-callback.js', './manifest.webmanifest', './assets/hls.min.js', './assets/riff-web-mark.png', './assets/riff-app-icon-v2.png'];",
   "self.addEventListener('install', function (event) { event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.addAll(SHELL); }).then(function () { return self.skipWaiting(); })); });",
   "self.addEventListener('activate', function (event) { event.waitUntil(caches.keys().then(function (keys) { return Promise.all(keys.filter(function (key) { return key.indexOf('riff-music-shell-') === 0 && key !== CACHE; }).map(function (key) { return caches.delete(key); })); }).then(function () { return self.clients.claim(); })); });",
   "self.addEventListener('fetch', function (event) { var request = event.request; var url = new URL(request.url); if (request.method !== 'GET' || url.origin !== self.location.origin) return; if (request.mode === 'navigate') { event.respondWith(fetch(request).then(function (response) { var copy = response.clone(); caches.open(CACHE).then(function (cache) { cache.put('./index.html', copy); }); return response; }).catch(function () { return caches.match('./index.html'); })); return; } if (url.pathname.indexOf(new URL('./', self.registration.scope).pathname) !== 0) return; event.respondWith(caches.match(request).then(function (cached) { return cached || fetch(request).then(function (response) { if (response.ok) { var copy = response.clone(); caches.open(CACHE).then(function (cache) { cache.put(request, copy); }); } return response; }); })); });"
