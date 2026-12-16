@@ -28253,6 +28253,7 @@ function bindCoverHoldZoom(wrapEl) {
   }
 
   const RIFF_APP_ICONS = [
+    { id: 'riff-web-mark.png', label: 'Riff' },
     { id: '01-default.svg', label: 'Default' },
     { id: '02-editor.svg', label: 'Editor' },
     { id: '03-orbit.svg', label: 'Orbit' },
@@ -28274,7 +28275,7 @@ function bindCoverHoldZoom(wrapEl) {
     { id: '20-halloween.svg', label: 'Halloween 2026' }
   ];
   function resolveAppIconSrc(val) {
-    if (!val) return '../../assets/02-editor.svg';
+    if (!val) return '../../assets/riff-web-mark.png';
     if (val.startsWith('file:') || val.startsWith('http') || val.startsWith('data:')) return val;
     return '../../assets/' + val.replace(/^.*assets\//, '');
   }
@@ -28329,7 +28330,8 @@ function bindCoverHoldZoom(wrapEl) {
     img.src = imgSrc;
   }
   function applyHomeAppIcon(val) {
-    const chosen = val || localStorage.getItem('riff_app_icon') || '02-editor.svg';
+    const storedIcon = localStorage.getItem('riff_app_icon');
+    const chosen = val || (!storedIcon || storedIcon === '02-editor.svg' ? 'riff-web-mark.png' : storedIcon);
     localStorage.setItem('riff_app_icon', chosen);
     const resolved = resolveAppIconSrc(chosen);
     const homeImg = document.getElementById('nav-home-app-icon');
@@ -28363,7 +28365,8 @@ function bindCoverHoldZoom(wrapEl) {
   }
   function initAppIconPicker() {
     const grid = document.getElementById('app-icon-picker-grid');
-    const saved = localStorage.getItem('riff_app_icon') || '02-editor.svg';
+    const storedIcon = localStorage.getItem('riff_app_icon');
+    const saved = !storedIcon || storedIcon === '02-editor.svg' ? 'riff-web-mark.png' : storedIcon;
     if (grid) {
       grid.innerHTML = '';
       RIFF_APP_ICONS.forEach(item => {
