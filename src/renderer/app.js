@@ -16598,9 +16598,23 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   window.addTrackToQueue = addTrackToQueue;
 
+  function favoriteIdentityKeys(track) {
+    if (!track) return [];
+    const original = getTrackNormalizedKey(track.artist, track.title);
+    const map = {а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'};
+    const latin = value => String(value || '').replace(/[А-Яа-яЁё]/g, c => map[c.toLowerCase()] || c);
+    const transliterated = getTrackNormalizedKey(latin(track.artist), latin(track.title));
+    return [original, transliterated].filter(key => key && key !== '::');
+  }
+  function sameFavoriteTrack(a, b) {
+    if (!a || !b) return false;
+    if (isSameTrack(a, b)) return true;
+    const keys = new Set(favoriteIdentityKeys(a));
+    return favoriteIdentityKeys(b).some(key => keys.has(key));
+  }
   function isTrackFavorited(track) {
     if (!track) return false;
-    return state.favorites.some(f => (f.id && f.id === track.id) || (f.title === track.title && f.artist === track.artist));
+    return state.favorites.some(f => sameFavoriteTrack(f, track));
   }
 
   function toggleFavorite(track) {
@@ -19558,11 +19572,11 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
   function toggleFavoriteTrack(track, sourceRow = null) {
     if (!track) return;
     repairTikTokTrack(track);
-    const matched = state.favorites.filter(f => isSameTrack(f, track));
+    const matched = state.favorites.filter(f => sameFavoriteTrack(f, track));
     const exists = matched.length > 0;
     
     if (exists) {
-      state.favorites = state.favorites.filter(f => !isSameTrack(f, track));
+      state.favorites = state.favorites.filter(f => !sameFavoriteTrack(f, track));
     } else {
       state.favorites.unshift(stampAddedAt(track));
     }
@@ -19599,7 +19613,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
       el.favIcon.setAttribute('fill', 'none');
       return;
     }
-    const isFav = state.favorites.some(f => isSameTrack(f, state.currentTrack));
+    const isFav = isTrackFavorited(state.currentTrack);
     el.favIcon.setAttribute('fill', isFav ? 'currentColor' : 'none');
   }
 

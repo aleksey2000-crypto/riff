@@ -423,7 +423,7 @@ window.riffMobile=function(s,p){
    if(waveIcon){const k=s.myWaveActive&&s.handsetMode===mode?glyph:'play';if(waveIcon.dataset.k!==k){waveIcon.dataset.k=k;waveIcon.innerHTML=svg(k)}}if(!t){cur=null;return}
    if(t!==cur){cur=t;artwork($('#rmOpen img'),t);artwork($('#rmArt'),t);lyrics.style.setProperty('--karaoke-cover','url('+JSON.stringify(cover(t))+')');$('#rmOpen span').textContent=$('#rmMeta h2').textContent=label(t);item('small',t.artist,$('#rmOpen span'));$('#rmMeta small').textContent=t.artist}
    root.querySelectorAll('[data-action=play]').forEach(b=>{const v=s.isLoadingTrack?'loading':glyph;if(b.dataset.icon!==v){b.dataset.icon=v;b.innerHTML=v==='loading'?'…':svg(v)}});
-   const liked=s.favorites.some(f=>p.isSameTrack(f,t));$('#rmMiniLike').setAttribute('aria-pressed',String(liked));
+   const liked=p.isTrackFavorited?p.isTrackFavorited(t):s.favorites.some(f=>p.isSameTrack(f,t));$('#rmMiniLike').setAttribute('aria-pressed',String(liked));
    bar.style.setProperty('--progress',Math.min(100,100*(audio.currentTime||0)/(audio.duration||+t.duration||Infinity))+'%');
    let dur=Number.isFinite(audio.duration)?audio.duration:+t.duration||0,pos=s._pendingResumeTime||audio.currentTime||0;
    seek.max=dur;if(!drag)seek.value=pos;
