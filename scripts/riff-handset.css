@@ -256,6 +256,12 @@ body:has(#handset #rmFull:not([hidden])) .riff-ios-install-hint{display:none}
 #handset #rmFull #rmLyrics p.selected{opacity:1;color:#ffffff7a;background:linear-gradient(135deg,#ffffff1c,#ffffff08);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px #ffffff24,0 12px 32px #00000048;filter:none;transform:scale(1.02);font-size:clamp(23px,6.3vw,29px);text-shadow:0 2px 16px #0007}
 #handset #rmFull #rmLyrics p.selected span.sung{color:#fff;text-shadow:0 0 20px #ffffff6e,0 2px 12px #0008}
 #handset #rmFull #rmLyrics p.selected span.singing{color:#fff7b8;text-shadow:0 0 24px #ffdb4599}
+#handset #rmFull #rmLyrics p.rmLyricsBreak{padding:2px 14px;min-height:10px;margin-bottom:8px;background:none!important;box-shadow:none!important;backdrop-filter:none!important;filter:none!important}
+#handset #rmFull #rmLyrics p.rmLyricsBreak i{display:none;align-items:center;gap:6px;margin:0;padding:4px 0}
+#handset #rmFull #rmLyrics p.rmLyricsBreak.selected i{display:inline-flex}
+#handset #rmFull #rmLyrics p.rmLyricsBreak i b{display:block;width:7px;height:7px;border-radius:50%;background:#ffdb45;animation:rmWaveDots 1.1s ease-in-out infinite}
+#handset #rmFull #rmLyrics p.rmLyricsBreak i b:nth-child(2){animation-delay:.18s}
+#handset #rmFull #rmLyrics p.rmLyricsBreak i b:nth-child(3){animation-delay:.36s}
 #handset #rmFull #rmLyrics.rmLyricsEmpty{display:grid;width:min(100%,580px);height:auto;min-height:66px;max-height:92px;flex:0 0 auto;align-content:center;justify-items:center;margin:0 auto;padding:14px 18px;box-sizing:border-box;border-radius:18px;border:1px solid #ffffff1a;background:#ffffff0d;backdrop-filter:blur(14px);color:#d7d5e2;font-size:14px;font-weight:600;text-align:center;-webkit-mask-image:none;mask-image:none}
 #handset #rmFull #rmLyrics.rmLyricsEmpty::before{opacity:.08}
 #handset #rmFull #rmText[aria-pressed=true]{color:#101010;background:#ffdb45;box-shadow:0 4px 18px #ffdb454d}

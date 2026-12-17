@@ -696,9 +696,10 @@ window.riffMobile=function(s,p){
          lyricsWaitEl=node('div','rmLyricsWait',lyrics);lyricsWaitEl.innerHTML='<i><b></b><b></b><b></b></i><span>Музыкальное вступление</span>';lyricsWaitEl.hidden=true;
          for(let l of lines){
            const line=item('p','',lyrics);line.dataset.time=String(Number(l.time)||0);line.tabIndex=0;line.setAttribute('role','button');
-           const txt=String(l.text||''),parts=txt.split(/(\s+)/),totalChars=Math.max(1,txt.replace(/\s+/g,'').length);
+           const txt=String(l.text||''),trimmed=txt.trim(),parts=txt.split(/(\s+)/),totalChars=Math.max(1,txt.replace(/\s+/g,'').length);
            const spans=[];let done=0;
-           for(const part of parts){
+           if(!trimmed){line.classList.add('rmLyricsBreak');line.innerHTML='<i><b></b><b></b><b></b></i>'}
+           else for(const part of parts){
              if(!part)continue;
              if(/^\s+$/.test(part)){line.append(document.createTextNode(part));continue}
              const sp=item('span',part,line);sp._s=done/totalChars;done+=part.length;sp._e=done/totalChars;spans.push(sp);

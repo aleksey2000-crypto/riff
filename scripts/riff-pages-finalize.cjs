@@ -45,7 +45,7 @@ edit('app.js',s=>s.replace(/async function renderTrending\(\) \{[^]*?(?=  functi
 "async function renderTrending(){const sec=document.getElementById('sp-trend-sec'),row=document.getElementById('sp-trend');if(!sec||!row)return;const tracks=state.vibeTracks?.length?state.vibeTracks:state.history?.length?state.history:state.favorites||[];sec.hidden=!tracks.length;if(tracks.length)renderTrendingCards(row,tracks.slice(0,18));}\n")
 .replace(".catch((error) => console.warn('[Riff account] background sync failed:', error?.message || error));",".catch(()=>{window.__riffMusicReady='error';});")
 .replace('window.__riffApplySharedMusic?.(result);','window.__riffApplySharedMusic?.(result);window.__riffMusicReady=true;'))
-edit('index.html',s=>s.replace(/(src|href)="(?:\.\/)?(app\.js|riff-web-bridge\.js|mobile-web\.js|mobile-web\.css)(?:\?v=[^"]+)?"/g,'$1="./$2?v=1217k"'))
+edit('index.html',s=>s.replace(/(src|href)="(?:\.\/)?(app\.js|riff-web-bridge\.js|mobile-web\.js|mobile-web\.css)(?:\?v=[^"]+)?"/g,'$1="./$2?v=1217l"'))
 edit('app.js',s=>s.replace('checkToolsStatus(true);','checkToolsStatus(false);')
 .replace('await HomeCache.init();',"if (!localStorage.riff_web_owner) { localStorage.removeItem('riff_my_wave_cache');localStorage.removeItem('riff_daily_mixes'); } await HomeCache.init(); if (!localStorage.riff_web_owner && HomeCache.store) { delete HomeCache.store.home_vibe; delete HomeCache.store.daily_mixes; }")
 .replace('const cachedVibe = !forceRefresh', 'if(!window.__riffMusicReady || !(state.history?.length||state.favorites?.length))return false; const cachedVibe = !forceRefresh'))
