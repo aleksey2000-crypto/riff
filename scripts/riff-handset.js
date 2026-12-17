@@ -287,7 +287,8 @@ window.riffMobile=function(s,p){
   disk:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 12a7 7 0 0 1 7-7',
   exit:'M10 3H4v18h6M9 12h12m-5-5 5 5-5 5',
   desktop:'M2 4h20v13H2zM8 21h8m-4-4v4',
-  wave:'M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4'
+  wave:'M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4',
+  import:'M12 3v12m-4-4 4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2'
  });
  const node=(tag,cls,parent,text='')=>{const el=item(tag,text,parent);el.className=cls;return el};
  function action(parent,cls,text,fn,icon){
@@ -379,6 +380,115 @@ window.riffMobile=function(s,p){
      finally{syncing=b.disabled=false}
    })
  }
+ function normalizeImportedTrack(t){
+   if(!t)return null;
+   if(t.platform==='local'||t.source==='local'||t.isLocal)return t;
+   const id=String(t.id||'').trim();
+   const title=String(t.title||t.name||'').trim();
+   const artist=String(t.artist||t.artists||'Unknown Artist').trim();
+   if(!title&&!id)return null;
+   const cover=String(t.thumbnail||t.cover||t.image||t.artwork||(id&&!/^(cand_|dz_|it_|sp_|ym_|tt_)/i.test(id)?'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg':'')).trim();
+   return {...t,id:id||('imp_'+Date.now()+'_'+Math.random().toString(36).slice(2,6)),title:title||'Трек',artist,cover,thumbnail:cover,platform:(t.platform==='youtube'||t.platform==='ytmusic')?t.platform:'ytmusic',url:t.url||(id&&!/^(cand_|dz_|it_|sp_|ym_|tt_)/i.test(id)?'https://music.youtube.com/watch?v='+id:'')};
+ }
+ async function syncImportedState(){
+   try{
+     if(window.__riffMusicSnapshot&&window.electronAPI?.cloudSyncFavorites){
+       const synced=await window.electronAPI.cloudSyncFavorites(await window.__riffMusicSnapshot(false));
+       window.__riffApplySharedMusic?.(synced);
+     }
+   }catch{}
+ }
+ function saveImportedPlaylist(name,tracks,cover,extra={}){
+   if(typeof p.createPlaylist==='function'){
+     const created=p.createPlaylist(name,tracks,cover,{skipOpen:true,...extra});
+     if(created)return created;
+   }
+   const pl={id:'pl_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:(name||'Импорт').trim(),tracks,cover:cover||'',importedAt:Date.now(),...extra};
+   s.playlists=Array.isArray(s.playlists)?[...s.playlists,pl]:[pl];
+   try{localStorage.setItem('devsize_playlists',JSON.stringify(s.playlists))}catch{}
+   p.renderPlaylistsList?.();
+   return pl;
+ }
+ function pickDeviceFiles(){
+   const req=window.electronAPI?.pickLocalFiles?.();
+   sheet.close();
+   Promise.resolve(req).then(picked=>{
+     if(!Array.isArray(picked)||!picked.length)return;
+     p.mergeLocalFiles?.(picked);
+     const name='Локальные треки';
+     s.playlists=Array.isArray(s.playlists)?s.playlists:[];
+     let pl=s.playlists.find(x=>x&&x.name===name);
+     if(pl){
+       const seen=new Set((pl.tracks||[]).map(t=>t.id||t.url||t.title));
+       const fresh=picked.filter(t=>!seen.has(t.id||t.url||t.title));
+       pl.tracks=[...(pl.tracks||[]),...fresh];
+       try{localStorage.setItem('devsize_playlists',JSON.stringify(s.playlists))}catch{}
+       p.renderPlaylistsList?.();
+     }else pl=saveImportedPlaylist(name,picked,'',{importedPlatform:'local'});
+     openList(pl.name,pl.tracks,'playlist');
+   }).catch(()=>menu('Не удалось выбрать файлы'));
+ }
+ function openLinkImport(){
+   content.replaceChildren();
+   item('h2','Импорт по ссылке',content);
+   const hint=item('small','Яндекс Музыка, Spotify, Apple Music, YT Music, VK, TikTok',content);hint.className='rmImportHint';
+   const urlInput=item('input','',content);urlInput.className='rmImportInput';urlInput.type='url';urlInput.placeholder='https://…';urlInput.autocomplete='off';urlInput.autocapitalize='off';urlInput.spellcheck=false;
+   let toFav=false;
+   const targetWrap=node('div','rmPills rmImportTargets',content);
+   const bPl=action(targetWrap,'active','Новый плейлист',()=>{toFav=false;bPl.classList.add('active');bFav.classList.remove('active')});
+   const bFav=action(targetWrap,'','В «Мне нравится»',()=>{toFav=true;bFav.classList.add('active');bPl.classList.remove('active')});
+   const status=item('p','',content);status.className='rmImportStatus';status.hidden=true;
+   const go=item('button','Импортировать',content);go.className='rmPrimaryBtn';go.type='button';
+   const backBtn=item('button','Назад',content);backBtn.type='button';backBtn.onclick=openImport;
+   const submitImport=async()=>{
+     let raw=urlInput.value.trim();
+     if(!raw){status.hidden=false;status.textContent='Вставьте ссылку на плейлист';urlInput.focus();return}
+     if(!/^https?:\/\//i.test(raw))raw='https://'+raw;
+     let ep='/api/playlist-import?url='+encodeURIComponent(raw),plat='youtube';
+     if(/spotify\.com/i.test(raw)){ep='/api/spotify-import?url='+encodeURIComponent(raw);plat='spotify'}
+     else if(/music\.apple\.com/i.test(raw)){ep='/api/apple-import?url='+encodeURIComponent(raw);plat='apple'}
+     else if(/yandex\./i.test(raw)){ep='/api/yandex-import?url='+encodeURIComponent(raw);plat='yandex'}
+     else if(/tiktok\.com/i.test(raw)){ep='/api/tiktok-import?url='+encodeURIComponent(raw);plat='tiktok'}
+     else if(/vk\.(com|ru)/i.test(raw)){ep='/api/vk-import?url='+encodeURIComponent(raw);plat='vk'}
+     else if(/music\.youtube\.com/i.test(raw))plat='ytmusic';
+     go.disabled=true;status.hidden=false;status.textContent='Загружаем треки…';
+     try{
+       const res=await fetch('http://127.0.0.1:38472'+ep);
+       const data=await res.json().catch(()=>({}));
+       if(!res.ok||!data||!data.success||!Array.isArray(data.tracks)||!data.tracks.length){
+         status.textContent=data?.error||'Не удалось загрузить плейлист по этой ссылке';go.disabled=false;return
+       }
+       let tracks=data.tracks;
+       if(typeof p.matchSpotifyTracks==='function')tracks=await p.matchSpotifyTracks(data.tracks,data.name||'Импорт',null,{playlistCover:data.cover||'',silent:true});
+       tracks=(tracks||[]).map(normalizeImportedTrack).filter(Boolean);
+       if(!tracks.length){status.textContent='Треки не распознаны';go.disabled=false;return}
+       if(toFav){
+         s.favorites=Array.isArray(s.favorites)?s.favorites:[];
+         const fresh=tracks.filter(t=>!s.favorites.some(f=>p.isSameTrack?.(f,t)));
+         s.favorites=[...fresh.map(t=>({...t,addedAt:Date.now()})),...s.favorites];
+         try{localStorage.setItem('devsize_favorites',JSON.stringify(s.favorites))}catch{}
+         await syncImportedState();
+         sheet.close();
+         openList('Мне нравится',s.favorites,'favorites');
+         return;
+       }
+       const pl=saveImportedPlaylist(data.name||'Импортированный плейлист',tracks,data.cover||'',{importedPlatform:plat,syncUrl:raw,syncPlatform:plat});
+       sheet.close();
+       openList(pl.name,pl.tracks,'playlist');
+     }catch(e){
+       status.textContent=e?.message||'Ошибка сети при импорте';go.disabled=false
+     }
+   };
+   go.onclick=submitImport;
+   urlInput.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();submitImport()}};
+   if(!sheet.open)sheet.showModal();
+   setTimeout(()=>urlInput.focus(),40);
+ }
+ function openImport(){
+   menu('Импортировать треки');
+   item('button','Плейлист по ссылке (Яндекс, Spotify, Apple, VK)',content).onclick=openLinkImport;
+   item('button','Аудиофайлы с устройства (MP3, FLAC, WAV)',content).onclick=pickDeviceFiles;
+ }
  function profile(){
    const card=node('div','rmProfile',list);
    const avatar=node('div','rmAvatar',card,(account.name||'R').slice(0,1).toUpperCase());
@@ -389,7 +499,7 @@ window.riffMobile=function(s,p){
    [['Любимые',s.favorites,()=>openList('Мне нравится',s.favorites,'favorites')],['Плейлисты',s.playlists,()=>show(2)],['История',s.history,()=>openList('История',s.history,'history')]].forEach(([name,rows,fn])=>{
      const b=action(stats,'',String(rows?.length||0),fn);item('small',name,b)
    });
-   const g=group();row(g,'adjust','Настройки','Звук, оформление и поиск',()=>show(7));syncRow(g);
+   const g=group();row(g,'adjust','Настройки','Звук, оформление и поиск',()=>show(7));syncRow(g);row(g,'import','Импортировать треки','Плейлист по ссылке или файлы',openImport);
    if(s.history?.length){heading('История','Все',()=>openList('История',s.history,'history'));tracks(s.history.slice(0,4),'history')}
  }
  function toggle(g,icon,title,key){
@@ -430,6 +540,7 @@ window.riffMobile=function(s,p){
    else if(n===5){$('h1').textContent='Тренды';item('p','Загрузка…');try{let rows=await get('top-chart?country=ru');if(id===serial){list.replaceChildren();if(!tracks(rows,'chart'))item('p','Чарт пока пуст')}}catch{if(id===serial)list.textContent='Чарт сейчас недоступен'}}
    else if(n===6)return;
    else if(n===1){await search(id,submitted)}else if(n===2){
+     const ig=group();row(ig,'import','Импортировать треки','По ссылке или файлы с устройства',openImport);
      for(const pl of s.playlists||[])button(pl.name,()=>openList(pl.name,pl.tracks,'playlist'));
      item('h2','Любимые треки');if(!tracks(s.favorites,'favorites'))item('p','Здесь появятся треки, отмеченные сердцем.')
    }else if(n===3)profile();else tracks(s.queue,'queue')

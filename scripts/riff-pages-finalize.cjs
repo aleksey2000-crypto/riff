@@ -27,7 +27,7 @@ edit('app.js',s=>s
 .replace("const MEDIA_GROUP =", "const bindAction=(name,fn)=>{try{navigator.mediaSession.setActionHandler(name,fn)}catch{}}; const MEDIA_GROUP =")
 .replace('if (!state.isPlaying) playSmooth();', 'if (!state.isPlaying) togglePlayPause();')
 .replace('      code.focus();', '      if (innerWidth>760) code.focus();')
-.replace('      gate.remove();', '      gate.remove(); window.riffMobile?.(state, {playTrack,playNext,playPrev,togglePlayPause,toggleFavoriteTrack,toggleBlockTrack,isTrackBlocked,refreshDevices,switchDevice,getTrackThumbUrl,openSettingsModal,isSameTrack,fetchPersonalVibe,switchView,recordSearchTaste,rememberStartedWaveKeys,startTrackWaveRadio});')
+.replace('      gate.remove();', '      gate.remove(); window.riffMobile?.(state, {playTrack,playNext,playPrev,togglePlayPause,toggleFavoriteTrack,toggleBlockTrack,isTrackBlocked,refreshDevices,switchDevice,getTrackThumbUrl,openSettingsModal,isSameTrack,fetchPersonalVibe,switchView,recordSearchTaste,rememberStartedWaveKeys,startTrackWaveRadio,createPlaylist,mergeLocalFiles,matchSpotifyTracks,renderPlaylistsList});')
 .replace('  async function loadHomePage(isRefresh = false) {', '  async function loadHomePage(isRefresh = false) { if (!window.__riffMusicReady) return false;')
 .replace(/if \(uniqueTracks.length < 5\) \{\s*try \{\s*const hotRes[^]*?(?=if \(uniqueTracks.length === 0\))/, '')
 .replace('.then((synced) => window.__riffApplySharedMusic?.(synced))', '.then((synced) => {window.__riffApplySharedMusic?.(synced); window.__riffMusicReady=true; window.dispatchEvent(new Event("riff-library")); if (state.history?.length || state.favorites?.length) fetchPersonalVibe(true);})')
@@ -45,7 +45,7 @@ edit('app.js',s=>s.replace(/async function renderTrending\(\) \{[^]*?(?=  functi
 "async function renderTrending(){const sec=document.getElementById('sp-trend-sec'),row=document.getElementById('sp-trend');if(!sec||!row)return;const tracks=state.vibeTracks?.length?state.vibeTracks:state.history?.length?state.history:state.favorites||[];sec.hidden=!tracks.length;if(tracks.length)renderTrendingCards(row,tracks.slice(0,18));}\n")
 .replace(".catch((error) => console.warn('[Riff account] background sync failed:', error?.message || error));",".catch(()=>{window.__riffMusicReady='error';});")
 .replace('window.__riffApplySharedMusic?.(result);','window.__riffApplySharedMusic?.(result);window.__riffMusicReady=true;'))
-edit('index.html',s=>s.replace(/(src|href)="(?:\.\/)?(app\.js|riff-web-bridge\.js|mobile-web\.js|mobile-web\.css)"/g,'$1="./$2?v=1215a"'))
+edit('index.html',s=>s.replace(/(src|href)="(?:\.\/)?(app\.js|riff-web-bridge\.js|mobile-web\.js|mobile-web\.css)"/g,'$1="./$2?v=1217b"'))
 edit('app.js',s=>s.replace('checkToolsStatus(true);','checkToolsStatus(false);')
 .replace('await HomeCache.init();',"if (!localStorage.riff_web_owner) { localStorage.removeItem('riff_my_wave_cache');localStorage.removeItem('riff_daily_mixes'); } await HomeCache.init(); if (!localStorage.riff_web_owner && HomeCache.store) { delete HomeCache.store.home_vibe; delete HomeCache.store.daily_mixes; }")
 .replace('const cachedVibe = !forceRefresh', 'if(!window.__riffMusicReady || !(state.history?.length||state.favorites?.length))return false; const cachedVibe = !forceRefresh'))
@@ -61,11 +61,11 @@ edit('app.js',s=>s
 edit('riff-web-bridge.js',s=>s.replace("var target = PREFIX + '/engine'", "var target = PREFIX + '/engine'")
 .replace("init.credentials = 'omit';", [
 "init.credentials = 'omit';",
-"if(url.pathname==='/api/vibe'||url.pathname==='/api/search'||url.pathname==='/api/track-radio'){",
+"if(url.pathname==='/api/vibe'||url.pathname==='/api/search'||url.pathname==='/api/track-radio'||(url.pathname==='/api/stream-info'&&url.searchParams.get('forceYtDlp')!=='1'&&url.searchParams.get('riffStream')!=='1'&&['','ytmusic','youtube'].includes((url.searchParams.get('platform')||'').toLowerCase()))){",
 "try{",
 "var edgeHeaders=new Headers();",
 "if(init.headers&&init.headers.get&&init.headers.get('Content-Type'))edgeHeaders.set('Content-Type',init.headers.get('Content-Type'));",
-"var edgeRes=await originalFetch('https://riff-music-edge.alekseyrazdobreev2000.workers.dev'+url.pathname+url.search,{method:init.method||'GET',headers:edgeHeaders,body:init.body,cache:'no-store',credentials:'omit',signal:init.signal||AbortSignal.timeout(12000)});",
+"var edgeRes=await originalFetch('https://riff-music-edge.alekseyrazdobreev2000.workers.dev'+url.pathname+url.search,{method:init.method||'GET',headers:edgeHeaders,body:init.body,cache:'no-store',credentials:'omit',signal:init.signal||AbortSignal.timeout(url.pathname==='/api/stream-info'?9500:12000)});",
 "if(edgeRes&&edgeRes.ok)return edgeRes;",
 "}catch(_){}",
 "}",

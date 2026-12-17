@@ -48,7 +48,27 @@ html.riff-web .window-controls,
 html.riff-web [data-cat="advanced"],
 html.riff-web [data-cat="plugins"],
 html.riff-web #css-editor,
-html.riff-web #nav-local { display: none !important; }
+html.riff-web #btn-add-local-folder,
+html.riff-web #btn-add-local-folder-empty,
+html.riff-web #btn-rescan-local { display: none !important; }
+html.riff-web .top-import-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  margin-right: 4px;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 999px;
+  background: rgba(255,255,255,.08);
+  color: #f5f3f8;
+  font: 600 13px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+html.riff-web .top-import-btn:hover { background: rgba(255,255,255,.14); }
+@media (max-width: 760px) {
+  html.riff-web .top-import-btn { display: none !important; }
+}
 
 html.riff-web .native-audio { display: none !important; }
 /* The desktop renderer mistakes narrow phone viewports for its desktop mini-window. */

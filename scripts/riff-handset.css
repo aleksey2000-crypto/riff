@@ -146,6 +146,13 @@ body:has(#riff-video-panel) #rmLyrics{margin-top:max(200px,24vh);height:18vh;wid
 #rmSheet{background:#171717;color:white;margin:auto;border:0;border-radius:24px;padding:18px;width:min(88vw,420px);max-height:75dvh}
 #rmSheet::backdrop{background:#000b}
 #handset #rmSheet button{width:100%;color:white;background:#252525;margin-top:8px}
+#handset #rmSheet .rmPrimaryBtn{background:#ffda35;color:#111;font-weight:750}
+#handset .rmImportHint{display:block;color:#99999e;font-size:13px;line-height:1.35;margin:6px 0 12px;white-space:normal}
+#handset .rmImportInput{width:100%;box-sizing:border-box;height:46px;padding:0 14px;border-radius:14px;border:1px solid #ffffff1c;background:#0e0e11;color:#fff;font-size:16px;outline:none;user-select:text;-webkit-user-select:text}
+#handset .rmImportTargets{margin-top:10px}
+#handset .rmImportTargets button{width:auto!important;flex:1;margin-top:0!important;min-height:38px;background:#222226;color:#d6d6dc}
+#handset .rmImportTargets button.active{background:#fafafa!important;color:#111!important}
+#handset .rmImportStatus{margin:10px 0 2px;font-size:13px;color:#ffdb45;line-height:1.35}
 body:has(#riff-video-panel) #handset #rmFull #rmArt{height:max(200px,24vh)}
 body:has(#riff-video-panel) #handset #rmFull #rmLyrics{height:15vh}
 body:has(#handset #rmFull:not([hidden])) .riff-ios-install-hint{display:none}
