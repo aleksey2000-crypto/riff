@@ -207,3 +207,7 @@ fs.writeFileSync(path.join(output, 'sw.js'), [
 
 console.log('Built Riff Music web app at ' + path.relative(root, output));
 require('./riff-pages-finalize.cjs');
+for (const d of ['s','.well-known']) fs.mkdirSync(path.join(output,d),{recursive:true});
+fs.writeFileSync(path.join(output,'.well-known/assetlinks.json'),JSON.stringify([{"relation": ["delegate_permission/common.handle_all_urls"], "target": {"namespace": "android_app", "package_name": "io.github.rootscripts.riff.android", "sha256_cert_fingerprints": ["61:D6:A5:50:C7:49:2B:88:60:CA:1C:D3:37:46:5C:D4:68:1A:44:C3:6B:F8:EC:DA:A5:D5:C9:02:1F:DD:96:1A"]}}]));
+fs.writeFileSync(path.join(output,'s/index.html'),`<!doctype html><meta charset=utf-8><title>Riff Music</title><body style="background:black"><script>location.replace('/#riff='+location.search.slice(1))</script>`);
+

@@ -183,7 +183,12 @@ window.riffMobile=function(s,p){
  };
  $('#rmSave').onclick=()=>$('#rmHeart').click();
  $('#rmShare').onclick=async()=>{
-   const t=s.currentTrack, text=[t.artist,label(t)].filter(Boolean).join(' — '),url=/^https:\/\/(music\.)?(www\.)?youtube\.com\//.test(t.url)?t.url:undefined;
+   const t=s.currentTrack, text=[t.artist,label(t)].filter(Boolean).join(' — ');let url=/^https:\/\/(music\.)?(www\.)?youtube\.com\//.test(t.url)?t.url:undefined;
+   try{
+     const r=await fetch('https://92.5.154.152.nip.io/r-links',{method:'POST',body:JSON.stringify({k:'track',u:'Riff',t:label(t),items:[{i:String(t.id||'').replace(/^ytm:/,''),n:label(t),a:t.artist||'',r:url}]})});
+     if(!r.ok)throw Error();
+     url='https://music.rifflrc.xyz/s/?'+await r.text()
+   }catch{menu('Не удалось создать ссылку');return}
    try{if(navigator.share)await navigator.share({text,url});else{await navigator.clipboard.writeText(url||text);menu('Скопировано')}}catch(e){if(e.name!=='AbortError')menu(text)}
  };
  $('#rmMore').onclick=()=>{
@@ -727,3 +732,23 @@ window.riffMobile=function(s,p){
  ['playing','pause','seeked','loadedmetadata','durationchange','timeupdate','loadstart'].forEach(e=>audio.addEventListener(e,update));
  show(0);update();
 }
+window.openRiffLink=async play=>{
+ const id=location.hash.match(/^#riff=([A-Za-z0-9_-]{12})$/)?.[1];
+ if(!id)return;
+ const d=document.createElement('dialog');
+ d.style.cssText='background:#161616;color:white;padding:24px;border:none;border-radius:24px;width:min(82vw,420px);max-height:75vh;overflow:auto';
+ function add(tag,text,click){
+   const el=document.createElement(tag);el.textContent=text;
+   if(click){el.onclick=click;el.style.cssText='display:block;width:100%;padding:14px;text-align:left;background:#252525;color:white;border:none;border-radius:14px;margin:6px 0;cursor:pointer'}
+   d.append(el)
+ }
+ add('button','Закрыть',()=>d.close());document.body.append(d);d.showModal();
+ try{
+   const r=await fetch('https://92.5.154.152.nip.io/r-links/'+id);
+   if(!r.ok)throw Error();
+   const b=await r.json();add('h2',b.t);add('p','Поделился · '+b.u);
+   const q=b.items.map(x=>({title:x.n,artist:x.a,source:x.s||'ytmusic',id:x.i,url:x.r||'https://music.youtube.com/watch?v='+x.i}));
+   q.forEach((t,i)=>add('button','▶  '+t.title+' · '+t.artist,()=>{d.close();play(t,q,i,'playlist')}));
+ }catch{add('p','Не удалось загрузить подборку. Откройте ссылку ещё раз.')}
+}
+
