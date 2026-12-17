@@ -116,7 +116,9 @@ window.riffMobile=function(s,p){
        waveRefreshAgain=false;
        result=await Promise.resolve().then(()=>p.fetchPersonalVibe?.(true)).catch(()=>false);
        if(s.myWaveActive&&s.handsetMode===0&&s.currentTrack){
-         s.queue=[s.currentTrack,...(s.vibeTracks||[]).filter(t=>!p.isSameTrack(t,s.currentTrack))];s.queueIndex=0
+         const remaining=Math.max(0,(s.queue?.length||0)-1-(s.queueIndex||0));
+         const fresh=(s.vibeTracks||[]).filter(t=>!p.isSameTrack(t,s.currentTrack)&&!(s.queue||[]).some(q=>p.isSameTrack(q,t))).map(t=>({...t,_isRecommended:true}));
+         if(remaining<2&&fresh.length){s.queue=[...(s.queue||[]),...fresh]}
        }
        passes++
      }while(waveRefreshAgain&&passes<2);
@@ -141,7 +143,7 @@ window.riffMobile=function(s,p){
    try{if(navigator.share)await navigator.share({text,url});else{await navigator.clipboard.writeText(url||text);menu('Скопировано')}}catch(e){if(e.name!=='AbortError')menu(text)}
  };
  $('#rmMore').onclick=()=>{menu(label(s.currentTrack));option('Найти исполнителя',()=>{closePlayer();find(s.currentTrack.artist||'')});option('Очередь',()=>$('#rmQueue').click());option('Настройки',()=>{closePlayer();show(7)})};
- $('#rmSeed').onclick=()=>{const t=s.currentTrack;closePlayer();s.myWaveActive=true;s.handsetMode=0;refreshWave(false);p.playTrack(t,[t,...s.vibeTracks.filter(x=>!p.isSameTrack(x,t))],0)};
+ $('#rmSeed').onclick=()=>{const t=s.currentTrack;closePlayer();if(p.startTrackWaveRadio){p.startTrackWaveRadio(t);return}s.myWaveActive=true;s.handsetMode=0;refreshWave(false);p.playTrack(t,[t,...(s.vibeTracks||[]).filter(x=>!p.isSameTrack(x,t)).map(x=>({...x,_isRecommended:true}))],0,'wave')};
  const names=tabs.map(b=>b.textContent);
  tabs.forEach((b,i)=>{b.setAttribute('aria-label',names[i]);b.innerHTML=svg(['music','search','heart','user'][i])});
  $('#rmFind').innerHTML=svg('search');$('#rmFind').onclick=()=>{show(1);$('form input').focus()};
@@ -220,9 +222,11 @@ window.riffMobile=function(s,p){
      if(s.myWaveActive&&s.currentTrack&&s.handsetMode===mode){p.togglePlayPause();return}
      const source=mode===0?(s.vibeTracks?.length?s.vibeTracks:groups[0]):groups[mode];
      if(!source.length){show(window.__riffMusicReady==='error'?3:1);return}
-     const queue=source.slice();
-     s.handsetMode=mode;s.myWaveActive=true;
-     await p.playTrack(queue[0],queue,0);update();
+     const ctx=mode===0?'wave':(mode===1?'favorites':'history');
+     const queue=source.slice().map(t=>mode===0?{...t,_isRecommended:true}:t);
+     s.handsetMode=mode;s.myWaveActive=mode===0;
+     if(mode===0)p.rememberStartedWaveKeys?.(queue);
+     await p.playTrack(queue[0],queue,0,ctx);update();
      if(mode===0)setTimeout(()=>refreshWave(false),1800)
    };
    if(!groups[0].length){notice.textContent=info();notice.onclick=start.onclick}
@@ -263,7 +267,7 @@ window.riffMobile=function(s,p){
      const b=item('button',name,mix);b.classList.toggle('selected',i===filter);
      b.onclick=()=>{filter=i;mix.querySelectorAll('button').forEach(n=>n.classList.toggle('selected',n===b));refresh()}
    });
-   if(groups[0].length){refresh();item('h2','Для вас');tracks(groups[0].slice(0,15),'playlist');if(fav[0])queuePrefetch(fav[0]);if(recent[0])queuePrefetch(recent[0])}
+   if(groups[0].length){refresh();item('h2','Для вас');tracks(groups[0].slice(0,15).map(t=>wave.length?{...t,_isRecommended:true}:t),wave.length?'wave':'playlist');if(fav[0])queuePrefetch(fav[0]);if(recent[0])queuePrefetch(recent[0])}
    else {mix.hidden=true;ribbon.hidden=true}
    button('Тренды  ›',()=>show(5));update()
  }
@@ -342,6 +346,7 @@ window.riffMobile=function(s,p){
    try{rows=await get('search?platform=ytmusic&limit=30&q='+encodeURIComponent(q))}
    catch{if(id===serial){list.replaceChildren();item('p','Не удалось загрузить результаты.');button('Повторить',()=>show(1))}return}
    if(id!==serial)return;
+   if(rows.length&&q.length>=2)p.recordSearchTaste?.(q,rows);
    const mine=(s.favorites||[]).filter(t=>(label(t)+' '+t.artist).toLowerCase().includes(q.toLowerCase()));
    function render(){
      list.replaceChildren();

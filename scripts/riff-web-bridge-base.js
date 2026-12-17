@@ -81,25 +81,56 @@
       if (!track || !track.title || !track.artist || track.isLocal || track.platform === 'local') continue;
       var key = await keyFor(track, 'favorite:');
       if (byKey.get(key) && byKey.get(key).selected === true) continue;
-      changes.push({ key: key, value: { title: track.title, artist: track.artist, selected: true, track: track } });
+      changes.push({ key: key, value: { title: track.title, artist: track.artist, selected: true, addedAt: Number(track.addedAt || Date.now()), track: track } });
     }
     for (var edit of edits) {
       var item = edit && edit.track;
       if (!owner || edit.owner !== owner || !item || !item.title || !item.artist || typeof edit.selected !== 'boolean') continue;
       var editKey = await keyFor(item, 'favorite:');
       if (byKey.get(editKey) && byKey.get(editKey).selected === edit.selected) continue;
-      changes.push({ key: editKey, value: { title: item.title, artist: item.artist, selected: edit.selected, track: item } });
+      changes.push({ key: editKey, value: { title: item.title, artist: item.artist, selected: edit.selected, addedAt: edit.selected ? Number(edit.addedAt || Date.now()) : undefined, track: item } });
     }
     var history = Array.isArray(storage.devsize_history) ? storage.devsize_history : [];
     for (var played of history.slice(0, 80)) {
       if (!played || !played.title || !played.artist || played.isLocal || played.platform === 'local') continue;
       var playKey = await keyFor(played, 'play:');
-      if (!byKey.has(playKey)) changes.push({ key: playKey, value: { track: played, playedAt: Number(played.playedAt || played.timestamp || Date.now()) } });
+      var forTaste = played.forTaste !== false;
+      var existingPlay = byKey.get(playKey);
+      if (!existingPlay || (existingPlay.forTaste === false && forTaste)) {
+        changes.push({ key: playKey, value: { track: played, playedAt: Number(played.playedAt || played.timestamp || Date.now()), forTaste: forTaste } });
+      }
+    }
+    var localDislikes = parseStorage('riff_apk_dislikes_v1');
+    if (Array.isArray(localDislikes)) {
+      for (var disliked of localDislikes.slice(0, 200)) {
+        if (!disliked || !disliked.title || !disliked.artist || disliked.isLocal || disliked.platform === 'local') continue;
+        var ratingKey = await keyFor(disliked, 'rating:');
+        var favPeerKey = ratingKey.replace(/^rating:/, 'favorite:');
+        if (byKey.get(favPeerKey) && byKey.get(favPeerKey).selected === true) continue;
+        if (byKey.get(ratingKey) && Number(byKey.get(ratingKey).value) === -1) continue;
+        changes.push({ key: ratingKey, value: { value: -1, track: disliked } });
+      }
+    }
+    var localSearches = parseStorage('riff_search_taste_v1');
+    var remoteSearches = byKey.get('recommendation:searches');
+    var remoteSearchItems = Array.isArray(remoteSearches && remoteSearches.items) ? remoteSearches.items : [];
+    if (localSearches && Array.isArray(localSearches.items) && localSearches.items.length) {
+      var searchMap = new Map();
+      localSearches.items.concat(remoteSearchItems).forEach(function (entry) {
+        if (!entry || !entry.query) return;
+        var qKey = String(entry.query).trim().replace(/\s+/g, ' ').toLowerCase();
+        var prev = searchMap.get(qKey);
+        if (!prev || Number(entry.at || 0) > Number(prev.at || 0)) searchMap.set(qKey, entry);
+      });
+      var mergedSearches = Array.from(searchMap.values()).sort(function (a, b) { return Number(b.at || 0) - Number(a.at || 0); }).slice(0, 24);
+      if (!remoteSearchItems.length || Number(mergedSearches[0] && mergedSearches[0].at || 0) > Number(remoteSearchItems[0] && remoteSearchItems[0].at || 0)) {
+        changes.push({ key: 'recommendation:searches', value: { items: mergedSearches } });
+      }
     }
     var wave = null;
     try { wave = typeof storage.riff_my_wave_cache === 'string' ? JSON.parse(storage.riff_my_wave_cache) : storage.riff_my_wave_cache; } catch (_) {}
     if (wave && Array.isArray(wave.tracks) && wave.tracks.length && Number(wave.ts) > Number(byKey.get('music:wave') && byKey.get('music:wave').generatedAt || 0)) {
-      changes.push({ key: 'music:wave', value: { generatedAt: Number(wave.ts), origin: 'desktop', tracks: wave.tracks.slice(0, 50) } });
+      changes.push({ key: 'music:wave', value: { generatedAt: Number(wave.ts), origin: wave.origin || (api.platform === 'web' ? 'web' : 'desktop'), tracks: wave.tracks.slice(0, 50) } });
     }
     var daily = parseStorage('riff_daily_mixes');
     var oldDaily = byKey.get('music:daily-mixes');
@@ -121,15 +152,33 @@
     changes = changes.filter(function (change) { try { return JSON.stringify(change.value).length < 60000; } catch (_) { return false; } });
     for (var i = 0; i < changes.length; i += 100) await request('/api/riff/sync', { method: 'POST', body: JSON.stringify({ changes: changes.slice(i, i + 100) }) });
     if (changes.length) remote = await readRows();
-    var favoriteRows = remote.filter(function (r) { return r.key.indexOf('favorite:') === 0 && r.value && r.value.selected === true; }).map(function (r) { return Object.assign({}, r.value.track || {}, { title: r.value.title || r.value.track && r.value.track.title, artist: r.value.artist || r.value.track && r.value.track.artist }); });
-    var historyRows = remote.filter(function (r) { return r.key.indexOf('play:') === 0; }).map(function (r) { return Object.assign({}, r.value.track || {}, { playedAt: r.value.playedAt }); }).sort(function (a, b) { return Number(b.playedAt) - Number(a.playedAt); }).slice(0, 80);
+    var remoteByKey = new Map(remote.map(function (r) { return [r.key, r.value]; }));
+    var favoriteRows = remote.filter(function (r) { return r.key.indexOf('favorite:') === 0 && r.value && r.value.selected === true; }).map(function (r) { return Object.assign({}, r.value.track || {}, { title: r.value.title || r.value.track && r.value.track.title, artist: r.value.artist || r.value.track && r.value.track.artist, addedAt: Number(r.value.addedAt || r.value.track && r.value.track.addedAt || 0) }); });
+    var historyRows = remote.filter(function (r) { return r.key.indexOf('play:') === 0; }).map(function (r) { return Object.assign({}, r.value.track || {}, { playedAt: r.value.playedAt, forTaste: r.value.forTaste !== false }); }).sort(function (a, b) { return Number(b.playedAt) - Number(a.playedAt); }).slice(0, 80);
+    var dislikeRows = remote.filter(function (r) { return r.key.indexOf('rating:') === 0 && r.value && Number(r.value.value) === -1 && r.value.track && !(remoteByKey.get(r.key.replace(/^rating:/, 'favorite:')) || {}).selected; }).map(function (r) { return r.value.track; });
+    var searchRow = remote.find(function (r) { return r.key === 'recommendation:searches'; });
+    var searchTasteItems = Array.isArray(searchRow && searchRow.value && searchRow.value.items) ? searchRow.value.items : [];
+    var playlistArtistSeen = new Set();
+    var playlistTasteRows = [];
+    remote.filter(function (r) { return r.key.indexOf('playlist:') === 0 || r.key.indexOf('playlist-part:') === 0; }).forEach(function (r) {
+      var list = Array.isArray(r.value && r.value.tracks) ? r.value.tracks : [];
+      for (var j = 0; j < list.length && playlistTasteRows.length < 40; j++) {
+        var tr = list[j];
+        if (!tr || !tr.artist || !tr.title || tr.source === 'local' || tr.platform === 'local') continue;
+        var aKey = String(tr.artist).trim().toLowerCase();
+        if (!aKey || playlistArtistSeen.has(aKey)) continue;
+        playlistArtistSeen.add(aKey);
+        playlistTasteRows.push(tr);
+      }
+    });
     var waveRow = remote.find(function (r) { return r.key === 'music:wave'; });
     var dailyRow = remote.find(function (r) { return r.key === 'music:daily-mixes'; });
+    var contextRow = remote.find(function (r) { return r.key === 'recommendation:context'; });
     var lyrics = remote.filter(function (r) { return r.key.indexOf('lyrics:') === 0; }).map(function (r) { return r.value; });
     if (dailyRow && dailyRow.value && dailyRow.value.mixes) {
       try { localStorage.setItem('riff_daily_mixes', JSON.stringify(Object.assign({}, dailyRow.value, { owner: owner }))); window.HomeCache && window.HomeCache.set('daily_mixes', Object.assign({}, dailyRow.value, { owner: owner })); } catch (_) {}
     }
-    return { owner: owner, favorites: favoriteRows, count: favoriteRows.length, history: historyRows, favoriteEditIds: edits.map(function (e) { return e.id; }), wave: waveRow && waveRow.value, dailyMixes: dailyRow && dailyRow.value, source: (remote.find(function (r) { return r.key === 'setting:source'; }) || {}).value && (remote.find(function (r) { return r.key === 'setting:source'; }) || {}).value.value, karaokeProvider: (remote.find(function (r) { return r.key === 'setting:karaokeProvider'; }) || {}).value && (remote.find(function (r) { return r.key === 'setting:karaokeProvider'; }) || {}).value.value, lyrics: lyrics };
+    return { owner: owner, favorites: favoriteRows, count: favoriteRows.length, history: historyRows, dislikes: dislikeRows, searchTaste: searchTasteItems, playlistTaste: playlistTasteRows, recommendationContext: contextRow && contextRow.value, favoriteEditIds: edits.map(function (e) { return e.id; }), wave: waveRow && waveRow.value, dailyMixes: dailyRow && dailyRow.value, source: (remote.find(function (r) { return r.key === 'setting:source'; }) || {}).value && (remote.find(function (r) { return r.key === 'setting:source'; }) || {}).value.value, karaokeProvider: (remote.find(function (r) { return r.key === 'setting:karaokeProvider'; }) || {}).value && (remote.find(function (r) { return r.key === 'setting:karaokeProvider'; }) || {}).value.value, lyrics: lyrics };
   }
   function event(name, value) { (callbacks[name] || []).forEach(function (fn) { try { fn(value); } catch (_) {} }); }
   var api = window.electronAPI = {

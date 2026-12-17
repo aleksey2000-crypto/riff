@@ -1875,6 +1875,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const snapshot = { ...(window.__RIFF_STORAGE_MAP__ || {}), devsize_favorites: state.favorites || [] };
     snapshot.riff_favorite_changes = [...pendingFavoriteEdits.values()];
     snapshot.riff_daily_mixes = window.__riffDailyMixSnapshot?.() || null;
+    try { snapshot.riff_search_taste_v1 = safeJson('riff_search_taste_v1', null); } catch (_) {}
+    try { snapshot.riff_apk_dislikes_v1 = typeof collectDislikeTracks === 'function' ? collectDislikeTracks() : safeJson('riff_apk_dislikes_v1', []); } catch (_) {}
     if (includeRecommendationContext && typeof computeTasteProfile === 'function' && typeof getWaveAvoid === 'function') {
       try {
         snapshot.riff_recommendation_context = {
@@ -1896,24 +1898,59 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!shared || (shared.owner && shared.owner !== window.__riffAccountProfile?.id)) return;
     window.__riffApplyRemoteFavorites?.(shared.favorites, shared.favoriteEditIds);
     if (Array.isArray(shared.history)) {
-      const rows = [...shared.history, ...(state.history || [])];
-      const unique = new Map();
-      for (const row of rows) {
+      const mergedMap = new Map();
+      const ingest = (row) => {
+        if (!row || !row.artist || !row.title) return;
         const key = `${row.artist}|${row.title}`.toLowerCase();
-        if (!unique.has(key)) unique.set(key, row);
-      }
-      state.history = [...unique.values()].slice(0, 80);
+        const prev = mergedMap.get(key);
+        if (!prev) {
+          mergedMap.set(key, { ...row, forTaste: row.forTaste !== false });
+        } else {
+          mergedMap.set(key, {
+            ...prev,
+            ...row,
+            playedAt: Math.max(Number(prev.playedAt || 0), Number(row.playedAt || 0)) || prev.playedAt || row.playedAt,
+            forTaste: prev.forTaste !== false || row.forTaste !== false
+          });
+        }
+      };
+      shared.history.forEach(ingest);
+      (state.history || []).forEach(ingest);
+      state.history = [...mergedMap.values()].sort((a, b) => Number(b.playedAt || 0) - Number(a.playedAt || 0)).slice(0, 80);
       localStorage.setItem('devsize_history', JSON.stringify(state.history));
+    }
+    if (Array.isArray(shared.searchTaste) && shared.searchTaste.length) {
+      try {
+        const cur = safeJson('riff_search_taste_v1', { items: [] });
+        const curItems = Array.isArray(cur?.items) ? cur.items : [];
+        const byQ = new Map();
+        [...shared.searchTaste, ...curItems].forEach(entry => {
+          if (!entry || !entry.query) return;
+          const qk = String(entry.query).trim().replace(/\s+/g, ' ').toLowerCase();
+          const prev = byQ.get(qk);
+          if (!prev || Number(entry.at || 0) > Number(prev.at || 0)) byQ.set(qk, entry);
+        });
+        const items = [...byQ.values()].sort((a, b) => Number(b.at || 0) - Number(a.at || 0)).slice(0, 24);
+        localStorage.setItem('riff_search_taste_v1', JSON.stringify({ items }));
+      } catch (_) {}
+    }
+    if (Array.isArray(shared.dislikes) || Array.isArray(shared.playlistTaste)) {
+      window.__riffSharedApkTaste = {
+        dislikes: Array.isArray(shared.dislikes) ? shared.dislikes : (window.__riffSharedApkTaste?.dislikes || []),
+        playlistTaste: Array.isArray(shared.playlistTaste) ? shared.playlistTaste : (window.__riffSharedApkTaste?.playlistTaste || [])
+      };
     }
     window.__riffSharedLyrics = shared.lyrics || window.__riffSharedLyrics || [];
     const wave = shared.wave;
     const cached = safeJson('riff_my_wave_cache', null);
-    if (wave?.tracks?.length && Number(wave.generatedAt) > Number(cached?.ts || 0)) {
-      const tracks = wave.tracks.map(t => ({ id: t.id, url: t.uri, title: t.title, artist: t.artist,
-        platform: t.source, thumbnail: t.artwork, duration: t.duration }));
+    const waveOrigin = String(wave?.origin || '');
+    const waveFresh = wave?.tracks?.length && (Date.now() - Number(wave.generatedAt || 0) < 24 * 3600 * 1000);
+    if (wave?.tracks?.length && (Number(wave.generatedAt) > Number(cached?.ts || 0) || ((waveOrigin === 'desktop' || waveOrigin === 'desktop-vibe') && waveFresh && !cached?.tracks?.length))) {
+      const tracks = wave.tracks.map(t => ({ id: String(t.id || '').replace(/^ytm:/, ''), url: t.uri || t.url || '', title: t.title, artist: t.artist,
+        platform: (t.source === 'youtube' ? 'ytmusic' : (t.source || t.platform || 'ytmusic')), thumbnail: t.artwork || t.thumbnail || '', duration: t.duration, _isRecommended: true }));
       state.vibeTracks = tracks;
       myWaveCurrentTracks = tracks;
-      localStorage.setItem('riff_my_wave_cache', JSON.stringify({ ts: wave.generatedAt, tracks }));
+      localStorage.setItem('riff_my_wave_cache', JSON.stringify({ ts: wave.generatedAt, origin: waveOrigin || 'desktop', tracks }));
       window.HomeCache?.set('home_vibe', tracks);
       try { renderVibeCards(tracks); } catch (_) {}
     }
@@ -7922,7 +7959,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else {
       state._searchRadio = null;
     }
-    if (context === 'album' || context === 'playlist' || context === 'favorites' || context === 'search' || context === 'search-radio' || context === 'history' || context === 'artist' || (track && track.platform === 'local')) {
+    if (context === 'wave') {
+      state.myWaveActive = true;
+      state.isRadioQueue = true;
+    } else if (context === 'album' || context === 'playlist' || context === 'favorites' || context === 'search' || context === 'search-radio' || context === 'history' || context === 'artist' || (track && track.platform === 'local')) {
       state.isRadioQueue = false;
       state.myWaveActive = false;
     }
@@ -8133,6 +8173,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     track.playedAt = Date.now();
+    const prevHistEntry = (state.history || []).find(t => isSameTrack(t, track));
+    const prevForTaste = prevHistEntry ? (prevHistEntry.forTaste !== false) : false;
+    const isRecommendedPlay = Boolean(track._isRecommended || track._isAutoplay || (state.myWaveActive && !['search', 'favorites', 'playlist', 'album', 'artist', 'history', 'chart'].includes(context)));
+    track.forTaste = !isRecommendedPlay || prevForTaste;
     state.history = state.history.filter(t => !isSameTrack(t, track));
     state.history.unshift(track);
     if (state.history.length > 100) state.history.pop();
@@ -37396,6 +37440,7 @@ function bindCoverHoldZoom(wrapEl) {
       blocked = true;
     }
     localStorage.setItem('riff_blocked_tracks', JSON.stringify(list));
+    if (typeof collectDislikeTracks === 'function') collectDislikeTracks();
     showToast(blocked ? `Blocked track "${title || 'Track'}"` : `Unblocked track "${title || 'Track'}"`, 'info');
     renderBlockedItemsSettings();
     return blocked;
@@ -37988,11 +38033,194 @@ function bindCoverHoldZoom(wrapEl) {
 
   let currentWaveFocusedIndex = 0;
 
+  function apkTrackKey(track) {
+    return `${String(track?.artist || '')}${String(track?.title || '')}`
+      .toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]/gu, '');
+  }
+
+  function getStartedWaveKeys() {
+    const arr = safeJson('riff_last_wave_keys_v1', []);
+    return Array.isArray(arr) ? arr.filter(Boolean) : [];
+  }
+
+  function rememberStartedWaveKeys(tracks) {
+    const next = [];
+    const seen = new Set();
+    for (const k of [...(Array.isArray(tracks) ? tracks.map(apkTrackKey) : []), ...getStartedWaveKeys()]) {
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      next.push(k);
+      if (next.length >= 48) break;
+    }
+    try { localStorage.setItem('riff_last_wave_keys_v1', JSON.stringify(next)); } catch (_) {}
+    return next;
+  }
+
+  function recordSearchTaste(query, rows) {
+    const clean = String(query || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+    if (clean.length < 2 || !Array.isArray(rows) || !rows.length) return;
+    const online = [];
+    const seen = new Set();
+    for (const r of rows) {
+      if (!r || !r.title || !r.artist || r.platform === 'local' || r.source === 'local' || r.isLocal) continue;
+      const k = apkTrackKey(r);
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      online.push({
+        id: r.id || '', url: r.url || r.uri || '', title: r.title, artist: r.artist,
+        platform: r.platform || r.source || 'ytmusic', thumbnail: r.thumbnail || r.artwork || '', duration: Number(r.duration) || 0
+      });
+      if (online.length >= 4) break;
+    }
+    if (!online.length) return;
+    const saved = safeJson('riff_search_taste_v1', { items: [] });
+    const prevItems = Array.isArray(saved?.items) ? saved.items : [];
+    const normQ = clean.toLowerCase();
+    const next = [{ query: clean, at: Date.now(), tracks: online }];
+    for (const row of prevItems) {
+      if (!row || !row.query) continue;
+      if (String(row.query).trim().replace(/\s+/g, ' ').toLowerCase() === normQ) continue;
+      next.push(row);
+      if (next.length >= 24) break;
+    }
+    try { localStorage.setItem('riff_search_taste_v1', JSON.stringify({ items: next })); } catch (_) {}
+  }
+
+  function getSearchTasteTracks() {
+    const saved = safeJson('riff_search_taste_v1', { items: [] });
+    const items = Array.isArray(saved?.items) ? saved.items : [];
+    const out = [];
+    const seen = new Set();
+    for (const item of items) {
+      for (const t of (Array.isArray(item?.tracks) ? item.tracks : [])) {
+        if (!t || !t.title || !t.artist || t.platform === 'local' || t.source === 'local' || t.isLocal) continue;
+        const k = apkTrackKey(t);
+        if (!k || seen.has(k)) continue;
+        seen.add(k);
+        out.push(t);
+        if (out.length >= 32) return out;
+      }
+    }
+    return out;
+  }
+
+  function collectPlaylistTasteTracks() {
+    const out = [];
+    const seenArtists = new Set();
+    const sources = [];
+    for (const pl of (Array.isArray(state.playlists) ? state.playlists : [])) {
+      if (Array.isArray(pl?.tracks)) sources.push(...pl.tracks);
+    }
+    if (Array.isArray(window.__riffSharedApkTaste?.playlistTaste)) {
+      sources.push(...window.__riffSharedApkTaste.playlistTaste);
+    }
+    for (const t of sources) {
+      if (!t || !t.artist || !t.title || t.platform === 'local' || t.source === 'local' || t.isLocal) continue;
+      const a = String(t.artist).trim().toLowerCase();
+      if (!a || seenArtists.has(a)) continue;
+      seenArtists.add(a);
+      out.push(t);
+      if (out.length >= 40) break;
+    }
+    return out;
+  }
+
+  function collectDislikeTracks() {
+    const out = [];
+    const seen = new Set();
+    const add = (t) => {
+      if (!t || !t.artist || !t.title || t.platform === 'local' || t.source === 'local' || t.isLocal) return;
+      const k = apkTrackKey(t);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      out.push({ id: t.id || '', url: t.url || t.uri || '', title: t.title, artist: t.artist });
+    };
+    const feedback = typeof getMixFeedback === 'function' ? getMixFeedback() : null;
+    (feedback?.dislikedTracks || []).forEach(add);
+    (typeof getBlockedTracks === 'function' ? getBlockedTracks() : []).forEach(add);
+    (window.__riffSharedApkTaste?.dislikes || []).forEach(add);
+    try { localStorage.setItem('riff_apk_dislikes_v1', JSON.stringify(out.slice(0, 200))); } catch (_) {}
+    return out;
+  }
+
+  function buildApkWavePayload({ limit = 16, refresh = false, avoid = null, extraAvoidTracks = [], seedTrack = null } = {}) {
+    const baseAvoid = avoid || (typeof getWaveAvoid === 'function' ? getWaveAvoid() : { ids: [], keys: [], artists: [] });
+    const ids = new Set(Array.isArray(baseAvoid.ids) ? baseAvoid.ids : []);
+    const keys = new Set(Array.isArray(baseAvoid.keys) ? baseAvoid.keys : []);
+    const previousWaveKeys = getStartedWaveKeys();
+    previousWaveKeys.forEach(k => keys.add(k));
+    const hist = (Array.isArray(state.history) ? state.history : []).filter(t => t && t.platform !== 'local' && t.source !== 'local' && !t.isLocal).slice(0, 80);
+    const tasteHistory = hist.filter(t => t.forTaste !== false);
+    const favs = (Array.isArray(state.favorites) ? state.favorites : [])
+      .filter(t => t && t.platform !== 'local' && t.source !== 'local' && !t.isLocal && !String(t.url || '').toLowerCase().includes('soundcloud.com'))
+      .slice()
+      .sort((a, b) => Number(b.addedAt || 0) - Number(a.addedAt || 0))
+      .slice(0, 250);
+    [...hist, ...(extraAvoidTracks || [])].forEach(t => {
+      if (!t) return;
+      const cid = (typeof getTrackCanonicalId === 'function' ? getTrackCanonicalId(t) : '') || (t.id ? String(t.id).replace(/^ytm:/, '').trim() : '');
+      if (cid) ids.add(cid);
+      const nk = (t.artist && t.title && typeof getTrackNormalizedKey === 'function') ? getTrackNormalizedKey(t.artist, t.title) : '';
+      if (nk && nk !== '::') keys.add(nk);
+      const ak = apkTrackKey(t);
+      if (ak) keys.add(ak);
+    });
+    return {
+      algorithm: 'apk-wave',
+      wave: true,
+      platform: 'ytmusic',
+      source: 'ytmusic',
+      limit: Math.max(4, Math.min(30, Number(limit) || 16)),
+      refresh: Boolean(refresh),
+      favorites: favs,
+      tasteHistory,
+      history: hist,
+      playlistTracks: collectPlaylistTasteTracks(),
+      searchTracks: getSearchTasteTracks(),
+      dislikes: collectDislikeTracks(),
+      seedTrack: seedTrack || null,
+      avoid: {
+        ids: Array.from(ids),
+        keys: Array.from(keys),
+        artists: Array.isArray(baseAvoid.artists) ? baseAvoid.artists : [],
+        refreshWave: Boolean(refresh || previousWaveKeys.length),
+        rotateSeeds: Boolean(refresh || previousWaveKeys.length)
+      }
+    };
+  }
+
+  async function startTrackWaveRadio(seedTrack) {
+    if (!seedTrack) return false;
+    state.myWaveActive = true;
+    state.isRadioQueue = true;
+    const baseQueue = [seedTrack, ...(state.vibeTracks || []).filter(x => !isSameTrack(x, seedTrack)).map(x => ({ ...x, _isRecommended: true }))];
+    playTrack(seedTrack, baseQueue, 0, 'wave');
+    try {
+      const payload = buildApkWavePayload({ limit: 16, refresh: true, extraAvoidTracks: [seedTrack], seedTrack });
+      const res = await fetch(`http://127.0.0.1:${state.serverPort}/api/vibe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (state.myWaveActive && state.currentTrack && isSameTrack(state.currentTrack, seedTrack) && data?.success && Array.isArray(data.tracks) && data.tracks.length) {
+        const fresh = data.tracks.filter(t => t && !isSameTrack(t, seedTrack) && !isTrackBlocked(t) && !isArtistBlocked(t.artist) && !isTrackFailedOrUnavailable(t)).map(t => ({ ...t, _isRecommended: true }));
+        if (fresh.length) {
+          state.queue = [state.queue[0] || seedTrack, ...fresh];
+          state.queueIndex = 0;
+          updateQueueBadge();
+          renderQueueView();
+        }
+      }
+    } catch (_) {}
+    return true;
+  }
+
   async function extendMyWaveQueue() {
     if (!state.myWaveActive || isExtendingMyWave) return false;
     isExtendingMyWave = true;
     try {
-      const profile = await computeTasteProfile();
+      const isWebClient = document.documentElement.classList.contains('riff-web');
       const baseAvoid = typeof getWaveAvoid === 'function' ? getWaveAvoid() : { ids: [], keys: [], artists: [] };
       const avoidIds = new Set(Array.isArray(baseAvoid.ids) ? baseAvoid.ids : []);
       const avoidKeys = new Set(Array.isArray(baseAvoid.keys) ? baseAvoid.keys : []);
@@ -38003,15 +38231,17 @@ function bindCoverHoldZoom(wrapEl) {
         const k = (t.artist && t.title && typeof getTrackNormalizedKey === 'function') ? getTrackNormalizedKey(t.artist, t.title) : '';
         if (k && k !== '::') avoidKeys.add(k);
       });
-      const mergedAvoid = {
-        ids: Array.from(avoidIds),
-        keys: Array.from(avoidKeys),
-        artists: Array.isArray(baseAvoid.artists) ? baseAvoid.artists : []
-      };
-      const res = await fetch(`http://127.0.0.1:${state.serverPort}/api/vibe`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      let bodyPayload;
+      if (isWebClient) {
+        bodyPayload = buildApkWavePayload({ limit: 16, refresh: true, avoid: baseAvoid, extraAvoidTracks: state.queue || [] });
+      } else {
+        const profile = await computeTasteProfile();
+        const mergedAvoid = {
+          ids: Array.from(avoidIds),
+          keys: Array.from(avoidKeys),
+          artists: Array.isArray(baseAvoid.artists) ? baseAvoid.artists : []
+        };
+        bodyPayload = {
           history: (state.history || []).slice(0, 30),
           favorites: (state.favorites || []).slice(0, 25),
           platform: 'youtube',
@@ -38019,7 +38249,12 @@ function bindCoverHoldZoom(wrapEl) {
           clientProfile: profile,
           seeds: profile.seeds,
           avoid: mergedAvoid
-        })
+        };
+      }
+      const res = await fetch(`http://127.0.0.1:${state.serverPort}/api/vibe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyPayload)
       });
       const data = await res.json();
       if (data.success && Array.isArray(data.tracks) && data.tracks.length > 0) {
@@ -38033,10 +38268,11 @@ function bindCoverHoldZoom(wrapEl) {
           if ((cid && existingIds.has(cid)) || (nkey && existingKeys.has(nkey))) continue;
           if (cid) existingIds.add(cid);
           if (nkey) existingKeys.add(nkey);
-          newTracks.push(t);
+          newTracks.push(isWebClient ? { ...t, _isRecommended: true } : t);
         }
         if (newTracks.length > 0) {
           state.queue.push(...newTracks);
+          if (isWebClient) rememberStartedWaveKeys(newTracks);
           updateQueueBadge();
           renderQueueView();
           return true;
@@ -38803,28 +39039,38 @@ function bindCoverHoldZoom(wrapEl) {
     }
 
     try {
-      const profile = await computeTasteProfile();
-      const avoid = getWaveAvoid();
-      if (isRefresh) {
-        for (const oldTrack of state.vibeTracks || []) {
-          if (oldTrack?.id) avoid.ids.push(oldTrack.id);
-          const oldKey = oldTrack?.artist && oldTrack?.title ? getTrackNormalizedKey(oldTrack.artist, oldTrack.title) : '';
-          if (oldKey) avoid.keys.push(oldKey);
+      const isWebClient = document.documentElement.classList.contains('riff-web');
+      let vibePayload;
+      if (isWebClient) {
+        vibePayload = buildApkWavePayload({
+          limit: 16,
+          refresh: isRefresh,
+          extraAvoidTracks: isRefresh ? (state.vibeTracks || []) : []
+        });
+      } else {
+        const profile = await computeTasteProfile();
+        const avoid = getWaveAvoid();
+        if (isRefresh) {
+          for (const oldTrack of state.vibeTracks || []) {
+            if (oldTrack?.id) avoid.ids.push(oldTrack.id);
+            const oldKey = oldTrack?.artist && oldTrack?.title ? getTrackNormalizedKey(oldTrack.artist, oldTrack.title) : '';
+            if (oldKey) avoid.keys.push(oldKey);
+          }
+          avoid.ids = [...new Set(avoid.ids)];
+          avoid.keys = [...new Set(avoid.keys)];
         }
-        avoid.ids = [...new Set(avoid.ids)];
-        avoid.keys = [...new Set(avoid.keys)];
-      }
-      const vibePayload = {
-        history: (state.history || []).slice(0, 30),
-        favorites: (state.favorites || []).slice(0, 25),
-        platform: 'youtube',
-        limit: 10,
-        clientProfile: profile,
-        seeds: profile.seeds,
-        avoid
-      };
-      if (isRefresh) {
-        vibePayload.refresh = true;
+        vibePayload = {
+          history: (state.history || []).slice(0, 30),
+          favorites: (state.favorites || []).slice(0, 25),
+          platform: 'youtube',
+          limit: 10,
+          clientProfile: profile,
+          seeds: profile.seeds,
+          avoid
+        };
+        if (isRefresh) {
+          vibePayload.refresh = true;
+        }
       }
       let uniqueTracks = [];
       try {
@@ -38845,12 +39091,12 @@ function bindCoverHoldZoom(wrapEl) {
             if (!seenIds.has(cid) && !seenKeys.has(nkey)) {
               seenIds.add(cid);
               seenKeys.add(nkey);
-              uniqueTracks.push(t);
+              uniqueTracks.push(isWebClient ? { ...t, _isRecommended: true } : t);
             }
           }
           if (uniqueTracks.length > 0) {
             state.vibeTracks = uniqueTracks;
-            try { localStorage.setItem('riff_my_wave_cache', JSON.stringify({ ts: Date.now(), tracks: state.vibeTracks })); } catch (_) {}
+            try { localStorage.setItem('riff_my_wave_cache', JSON.stringify({ ts: Date.now(), origin: isWebClient ? 'web' : 'desktop', tracks: state.vibeTracks })); } catch (_) {}
             if (window.HomeCache) {
               window.HomeCache.set('home_vibe', uniqueTracks);
             }
@@ -38901,7 +39147,7 @@ function bindCoverHoldZoom(wrapEl) {
         return false;
       }
 
-      if (!state.isHotPicks) uniqueTracks = blendFavoritesIntoWave(uniqueTracks);
+      if (!state.isHotPicks && !document.documentElement.classList.contains('riff-web')) uniqueTracks = blendFavoritesIntoWave(uniqueTracks);
       uniqueTracks = uniqueTracks.filter(t => !isTrackBlocked(t) && !isArtistBlocked(t.artist) && !isTrackFailedOrUnavailable(t) && Boolean(getTrackThumbUrl(t)));
       myWaveCurrentTracks = uniqueTracks;
       state.vibeTracks = uniqueTracks;
