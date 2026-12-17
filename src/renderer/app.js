@@ -7879,17 +7879,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       delete track._preloadedStreamUrl;
       delete track._preloadedStreamQuality;
     }
+    const isWebClient = document.documentElement.classList.contains('riff-web');
+    state._pendingResumeTime = 0;
     const keepMediaSessionActive = state.isPlaying || !el.nativeAudio.paused;
-    const priorVolume = state._mediaSessionTransitionVolume ? state._mediaSessionPriorVolume : el.nativeAudio.volume;
     prioritizeTrackStream(track);
     state._mediaSessionWasPlaying = keepMediaSessionActive;
+    state.isLoadingTrack = true;
     if (keepMediaSessionActive && !crossfadeFadeInPending) {
-      state._mediaSessionPriorVolume = priorVolume;
-      state._mediaSessionTransitionVolume = true;
-      el.nativeAudio.volume = 0;
       startMediaSessionSwitchBridge();
     }
-    state.isLoadingTrack = true;
+    if (el.nativeAudio && !crossfadeFadeInPending) {
+      try {
+        if (!el.nativeAudio.paused) el.nativeAudio.pause();
+        el.nativeAudio.currentTime = 0;
+      } catch (_) {}
+    }
+    restoreTrackSwitchAudio();
     resetLevelWatcher();
     vizPrev = null;
     if (state.currentTrack && state.currentTrack.id !== track.id && !navigatingBack) pushPlayHistory(state.currentTrack);
@@ -7930,6 +7935,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       try { hlsInstance.destroy(); } catch (e) {}
       hlsInstance = null;
     }
+    if (isWebClient && el.nativeAudio && !crossfadeFadeInPending && el.nativeAudio.getAttribute('src')) {
+      try {
+        el.nativeAudio.removeAttribute('src');
+        el.nativeAudio.load();
+      } catch (_) {}
+    }
 
     state.isPlaying = false;
     updatePlayPauseButton(false, true);
@@ -7966,7 +7977,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     if (typeof refreshCachedSpinners === 'function') refreshCachedSpinners();
 
-    const isWebClient = document.documentElement.classList.contains('riff-web');
     const isCachedOrLocal = isWebClient ? false : isTrackLocallyCached(track);
     if (isCachedOrLocal) track.isCached = true;
 
@@ -8200,6 +8210,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         el.nativeAudio.preload = 'auto';
         const onNativeAudioErrorOnce = () => {
+          if (!el.nativeAudio.getAttribute('src') || currentToken !== state.loadToken) return;
           if (track) {
             delete track._preloadedStreamUrl;
             delete track._preloadedAt;
@@ -8316,6 +8327,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       el.nativeAudio.preload = 'auto';
 
       const onNativeAudioErrorOnce = () => {
+        if (!el.nativeAudio.getAttribute('src') || currentToken !== state.loadToken) return;
         const cur = track || state.currentTrack;
         const canRecover = cur && !cur._gaveUp && cur.platform !== 'local' && ((cur._retryCount || 0) <= 2 || (state._streamRecoverCount || 0) < 2);
         if (canRecover) return;
@@ -14110,6 +14122,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       state.isLoadingTrack = false;
       state._mediaSessionWasPlaying = false;
       restoreTrackSwitchAudio();
+      if (state._mediaSessionBridgeActive) stopCrossfadeTail();
       clearPlaybackStallTimer();
       state.isPlaying = true;
       updateMediaSession(state.currentTrack);

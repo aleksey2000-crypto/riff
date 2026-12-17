@@ -448,17 +448,20 @@ window.riffMobile=function(s,p){
  seek.onpointerdown=()=>{drag=true};
  seek.oninput=()=>{drag=true;const dur=Number(seek.max)||0,value=Math.max(0,Math.min(dur,Number(seek.value)||0));$('#rmTime span').textContent=time(value);seek.style.setProperty('--played',100*value/(dur||1)+'%')};
  const commitSeek=()=>{if(!drag)return;const dur=Number(seek.max)||0,value=Math.max(0,Math.min(dur,Number(seek.value)||0));drag=false;s._pendingResumeTime=0;try{audio.currentTime=value}catch{}seek.value=value;update()};
- seek.onchange=commitSeek;seek.onpointerup=commitSeek;seek.onkeyup=e=>{if(['ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key))commitSeek()};
+ const cancelSeek=()=>{if(!drag)return;drag=false;update()};
+ seek.onchange=commitSeek;seek.onpointerup=commitSeek;seek.onpointercancel=cancelSeek;seek.onblur=cancelSeek;seek.onkeyup=e=>{if(['ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key))commitSeek()};
+ window.addEventListener('pointerup',commitSeek,{passive:true});window.addEventListener('touchend',commitSeek,{passive:true});
  function update(){
    const waveActive=!!s.myWaveActive;if(wasWaveActive&&!waveActive)setTimeout(()=>refreshWave(false),2500);wasWaveActive=waveActive;
    let t=s.currentTrack;bar.hidden=!t;
    const glyph=s.isPlaying?'pause':'play',waveIcon=$('#rmStart i');
-   if(waveIcon){const k=s.myWaveActive&&s.handsetMode===mode?glyph:'play';if(waveIcon.dataset.k!==k){waveIcon.dataset.k=k;waveIcon.innerHTML=svg(k)}}if(!t){cur=null;return}
-   if(t!==cur){cur=t;artwork($('#rmOpen img'),t);artwork($('#rmArt'),t);lyrics.style.setProperty('--karaoke-cover','url('+JSON.stringify(cover(t))+')');$('#rmOpen span').textContent=$('#rmMeta h2').textContent=label(t);item('small',t.artist,$('#rmOpen span'));$('#rmMeta small').textContent=t.artist}
+   if(waveIcon){const k=s.myWaveActive&&s.handsetMode===mode?glyph:'play';if(waveIcon.dataset.k!==k){waveIcon.dataset.k=k;waveIcon.innerHTML=svg(k)}}if(!t){cur=null;drag=false;return}
+   if(t!==cur){cur=t;drag=false;artwork($('#rmOpen img'),t);artwork($('#rmArt'),t);lyrics.style.setProperty('--karaoke-cover','url('+JSON.stringify(cover(t))+')');$('#rmOpen span').textContent=$('#rmMeta h2').textContent=label(t);item('small',t.artist,$('#rmOpen span'));$('#rmMeta small').textContent=t.artist}
    root.querySelectorAll('[data-action=play]').forEach(b=>{const v=s.isLoadingTrack?'loading':glyph;if(b.dataset.icon!==v){b.dataset.icon=v;b.innerHTML=v==='loading'?'…':svg(v)}});
    const liked=s.favorites.some(f=>p.isSameTrack(f,t));$('#rmMiniLike').setAttribute('aria-pressed',String(liked));
-   bar.style.setProperty('--progress',Math.min(100,100*(audio.currentTime||0)/(audio.duration||+t.duration||Infinity))+'%');
-   let dur=Number.isFinite(audio.duration)?audio.duration:+t.duration||0,pos=s._pendingResumeTime||audio.currentTime||0;
+   let dur=(Number.isFinite(audio.duration)&&audio.duration>0)?audio.duration:(+t.duration||0);
+   let pos=(audio.currentTime>0||!audio.paused||s.isPlaying||s.isLoadingTrack||!s._pendingResumeTime)?(audio.currentTime||0):(s._pendingResumeTime||0);
+   bar.style.setProperty('--progress',Math.min(100,100*pos/(dur||Infinity))+'%');
    seek.max=dur;if(!drag)seek.value=pos;
    if(full.hidden)return;
    $('#rmRepeat').classList.toggle('selected',s.isRepeat);
@@ -479,6 +482,6 @@ window.riffMobile=function(s,p){
    const target=document.getElementById('riff-device-target');if(target?.selectedOptions?.[0])$('#rmOutputName').textContent=target.selectedOptions[0].textContent.replace(/\s*[·•].*$/,'');
  }
  setInterval(()=>{if(document.hidden||root.hidden||!root.offsetWidth)return;update();let key=[s.vibeTracks?.[0]?.id,s.vibeTracks.length,s.favorites.length,s.history.length,s.playlists?.length,s.history[0]?.id,window.__riffMusicReady].join();if(key!==signature){signature=key;if(tab===2||tab===3){const y=main.scrollTop;show(tab,false,true);main.scrollTop=y}}},600);
- ['playing','pause','seeked','loadedmetadata'].forEach(e=>audio.addEventListener(e,update));
+ ['playing','pause','seeked','loadedmetadata','durationchange','timeupdate','loadstart'].forEach(e=>audio.addEventListener(e,update));
  show(0);update();
 }
