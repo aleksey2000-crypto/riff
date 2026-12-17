@@ -6868,6 +6868,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   let currentCreditsToken = 0;
   async function updateRightPanelCredits(track) {
+    if (document.documentElement.classList.contains('riff-web') && (document.documentElement.classList.contains('riff-mobile-start') || window.innerWidth <= 760)) return;
     const card = document.getElementById('rp-credits-card');
     const panel = el.rightPanel || document.getElementById('right-panel');
     if (!card || !panel) return;
@@ -7458,7 +7459,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   let preloadAudioEl = null;
 
   function warmUpNextAudioBuffer(streamUrl) {
-    if (!streamUrl || typeof streamUrl !== 'string' || streamUrl.includes('.m3u8')) return;
+    if (document.documentElement.classList.contains('riff-web')) return;
+    if (!streamUrl || typeof streamUrl !== 'string' || /\.m3u8|\/audio-proxy\/hls/i.test(streamUrl)) return;
     fetch(streamUrl, { headers: { 'Range': 'bytes=0-262143' } }).catch(() => {});
   }
 
@@ -7492,7 +7494,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function prefetchTrackStreamOnce(track, warmAudio = true) {
-    if (!track || track.isCached || track.platform === 'local' || isStaticTikTokTrack(track)) return Promise.resolve();
+    const isWeb = document.documentElement.classList.contains('riff-web');
+    if (!track || (!isWeb && track.isCached) || track.platform === 'local' || isStaticTikTokTrack(track)) return Promise.resolve();
     const curQuality = localStorage.getItem('riff_audio_quality') || 'medium';
     if (applyCachedStreamToTrack(track, curQuality)) {
       if (warmAudio) warmUpNextAudioBuffer(track._preloadedStreamUrl);
@@ -7520,7 +7523,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   function preloadNextTrackStream() {
     if (!state.queue || state.queueIndex < 0) return Promise.resolve();
     const nextTrack = state.queue[state.queueIndex + 1];
-    if (!nextTrack || nextTrack.isCached || nextTrack.platform === 'local' || isStaticTikTokTrack(nextTrack)) return;
+    const isWeb = document.documentElement.classList.contains('riff-web');
+    if (!nextTrack || (!isWeb && nextTrack.isCached) || nextTrack.platform === 'local' || isStaticTikTokTrack(nextTrack)) return;
     return prefetchTrackStreamOnce(nextTrack);
   }
 
@@ -7962,7 +7966,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     if (typeof refreshCachedSpinners === 'function') refreshCachedSpinners();
 
-    const isCachedOrLocal = isTrackLocallyCached(track);
+    const isWebClient = document.documentElement.classList.contains('riff-web');
+    const isCachedOrLocal = isWebClient ? false : isTrackLocallyCached(track);
     if (isCachedOrLocal) track.isCached = true;
 
     if (!isCachedOrLocal && !track._preloadedStreamUrl && track.platform !== 'local') {
@@ -7978,7 +7983,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     state.loadToken++;
     const currentToken = state.loadToken;
     applyCachedStreamToTrack(track, selectedQuality);
-    const currentStreamPreload = track.platform !== 'local' && !track.isCached && !isStaticTikTokTrack(track) && !track._preloadedStreamUrl
+    const currentStreamPreload = track.platform !== 'local' && (isWebClient || !track.isCached) && !isStaticTikTokTrack(track) && !track._preloadedStreamUrl
       ? prefetchTrackStreamOnce(track, false) : null;
 
     if (state.currentAbortController) {
@@ -8075,19 +8080,46 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     updateQueueBadge();
     if (state.currentView === 'queue') renderQueueView();
-    // Defer next-track prefetch until after the current track's stream is ready/playing
-    // so yt-dlp and network bandwidth are not split during cold startup.
+    // Defer next-track prefetch until after the current track starts playing
+    // so yt-dlp, /api/vibe, and network bandwidth are not split during startup.
+    let nextPrefetchScheduled = false;
     const scheduleNextTrackPrefetch = () => {
-      if (currentToken !== state.loadToken) return;
+      if (nextPrefetchScheduled || currentToken !== state.loadToken) return;
+      nextPrefetchScheduled = true;
       if (!state.isShuffle && state.queueIndex >= 0 && state.queueIndex + 1 < state.queue.length) {
         preloadNextTrackStream();
       }
       if (typeof autoplayEnabled === 'function' && autoplayEnabled()) ensureAutoplayBuffer();
     };
+    let mobileLyricsLoaded = false;
+    const scheduleMobileLyrics = () => {
+      if (mobileLyricsLoaded || currentToken !== state.loadToken) return;
+      mobileLyricsLoaded = true;
+      loadSyncedLyrics(track.title, track.artist, currentToken);
+    };
+    const queuePostPlaybackTasks = () => {
+      if (el.nativeAudio && !el.nativeAudio.paused && el.nativeAudio.readyState >= 2) {
+        setTimeout(scheduleNextTrackPrefetch, 350);
+        if (isWebClient) setTimeout(scheduleMobileLyrics, 150);
+        return;
+      }
+      let fallbackTimer = null;
+      const onStart = () => {
+        if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+        setTimeout(scheduleNextTrackPrefetch, 350);
+        if (isWebClient) setTimeout(scheduleMobileLyrics, 150);
+      };
+      el.nativeAudio?.addEventListener('playing', onStart, { once: true });
+      fallbackTimer = setTimeout(() => {
+        el.nativeAudio?.removeEventListener('playing', onStart);
+        scheduleNextTrackPrefetch();
+        if (isWebClient) scheduleMobileLyrics();
+      }, 2200);
+    };
     if (!currentStreamPreload) {
-      setTimeout(scheduleNextTrackPrefetch, 1200);
+      queuePostPlaybackTasks();
     } else {
-      currentStreamPreload.finally(() => setTimeout(scheduleNextTrackPrefetch, 800));
+      currentStreamPreload.finally(queuePostPlaybackTasks);
     }
 
     track.playedAt = Date.now();
@@ -8115,11 +8147,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         .catch(() => {});
     }
 
-    loadSyncedLyrics(track.title, track.artist, currentToken);
+    const lyricsOpenOnMobile = !document.getElementById('rmLyrics')?.hidden;
+    if (!isWebClient || !document.getElementById('handset') || lyricsOpenOnMobile) {
+      mobileLyricsLoaded = true;
+      loadSyncedLyrics(track.title, track.artist, currentToken);
+    }
 
     try {
       const onlineSoundCloud = track.platform === 'soundcloud' && navigator.onLine;
-      if (!streamIdentityQuery(track) && !onlineSoundCloud && ((track.isCached && track.id) || isStaticTikTokTrack(track) || (track.id && cachedTrackIds.has(cleanTrackId(track.id))))) {
+      if (!isWebClient && !streamIdentityQuery(track) && !onlineSoundCloud && ((track.isCached && track.id) || isStaticTikTokTrack(track) || (track.id && cachedTrackIds.has(cleanTrackId(track.id))))) {
         track.isCached = true;
         repairTikTokTrack(track);
         const clean = cleanTrackId(track.id);
@@ -8183,7 +8219,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         };
         el.nativeAudio.addEventListener('error', onNativeAudioErrorOnce, { once: true });
         if (preloadedUrl.includes('.m3u8') && window.Hls && Hls.isSupported()) {
-          hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true, maxBufferLength: 10, maxMaxBufferLength: 20, maxBufferSize: 4 * 1024 * 1024 });
+          hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true, startFragPrefetch: true, maxBufferLength: 8, maxMaxBufferLength: 16, maxBufferSize: 3 * 1024 * 1024 });
           hlsInstance.on(Hls.Events.ERROR, (_, errData) => {
             if (errData && errData.fatal) {
               if (errData.type === Hls.ErrorTypes.NETWORK_ERROR) hlsInstance.startLoad();
@@ -8231,7 +8267,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (data && data.sourceMeta) {
         track._sourceMeta = data.sourceMeta;
       }
-      if (data && data.isLocal) {
+      if (!isWebClient && data && data.isLocal) {
         track.isCached = true;
         if (track.id) cachedTrackIds.add(cleanTrackId(track.id));
       }
@@ -8296,7 +8332,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       el.nativeAudio.addEventListener('error', onNativeAudioErrorOnce, { once: true });
 
       if (data.isHls && window.Hls && Hls.isSupported()) {
-        hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true, maxBufferLength: 10, maxMaxBufferLength: 20, maxBufferSize: 4 * 1024 * 1024 });
+        hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true, startFragPrefetch: true, maxBufferLength: 8, maxMaxBufferLength: 16, maxBufferSize: 3 * 1024 * 1024 });
         hlsInstance.on(Hls.Events.ERROR, (_, errData) => {
           if (errData && errData.fatal) {
             if (errData.type === Hls.ErrorTypes.NETWORK_ERROR) hlsInstance.startLoad();
@@ -8317,7 +8353,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       applyAudioSettings();
-      ensureAutoplayBuffer();
+      if (!isWebClient) ensureAutoplayBuffer();
     } catch (err) {
       if (currentToken !== state.loadToken) return;
       state.isLoadingTrack = false;
@@ -8337,7 +8373,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       clearTimeout(fetchAbortTimeout);
     }
     if (state.isRadioQueue && state.queue.length - 1 - state.queueIndex <= 3) ensureInfiniteWaveQueue();
-    if (typeof autoplayEnabled === 'function' && autoplayEnabled()) ensureAutoplayBuffer();
+    if (!isWebClient && typeof autoplayEnabled === 'function' && autoplayEnabled()) ensureAutoplayBuffer();
   }
 
   function flipAnimate(elements, mutateFn, duration = 380) {
@@ -13980,7 +14016,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
           };
           if (d.isHls && window.Hls && Hls.isSupported()) {
-            hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true, maxBufferLength: 10, maxMaxBufferLength: 20, maxBufferSize: 4 * 1024 * 1024 });
+            hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true, startFragPrefetch: true, maxBufferLength: 8, maxMaxBufferLength: 16, maxBufferSize: 3 * 1024 * 1024 });
             hlsInstance.on(Hls.Events.ERROR, (_, errData) => {
               if (errData && errData.fatal) {
                 if (errData.type === Hls.ErrorTypes.NETWORK_ERROR) hlsInstance.startLoad();
@@ -16240,6 +16276,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function enqueueStreamPrefetch(track) {
     if (!track || track.platform === 'local' || isStaticTikTokTrack(track)) return;
+    if (document.documentElement.classList.contains('riff-web')) {
+      return prefetchTrackStreamOnce(track, false);
+    }
     if (track._preloadedStreamUrl) return;
     const key = getTrackCanonicalId ? getTrackCanonicalId(track) : (track.id || track.url || (track.artist + '_' + track.title));
     if (!key || prefetchedTrackKeys.has(key)) return;
@@ -29533,6 +29572,7 @@ function bindCoverHoldZoom(wrapEl) {
     }
 
     function syncActiveProxyToBackend() {
+      if (document.documentElement.classList.contains('riff-web')) return;
       const enabled = isProxyEnabled();
       const activeProxy = getActiveProxy();
       const activeProxyUrl = (enabled && activeProxy) ? activeProxy.url : '';
@@ -35635,6 +35675,7 @@ function bindCoverHoldZoom(wrapEl) {
   let devsizeMemes = [];
   let lastMemeUrl = '';
   async function loadEasterMemes() {
+    if (document.documentElement.classList.contains('riff-web') && (document.documentElement.classList.contains('riff-mobile-start') || window.innerWidth <= 760)) return;
     const memeEl = document.getElementById('tg-easter-meme');
     if (!memeEl) return;
     if (devsizeMemes.length === 0) {
@@ -38682,6 +38723,8 @@ function bindCoverHoldZoom(wrapEl) {
     if (typeof renderHomeCarousel === 'function') renderHomeCarousel('wave');
   }
 
+  let _vibeInflightPromise = null;
+  let _vibeLastForceAt = 0;
   async function fetchPersonalVibe(forceRefresh = false) {
     const cachedVibe = !forceRefresh && ((window.HomeCache && window.HomeCache.get('home_vibe')) || safeJson('riff_my_wave_cache', null)?.tracks);
     if (cachedVibe && Array.isArray(cachedVibe) && cachedVibe.length > 0) {
@@ -38693,7 +38736,15 @@ function bindCoverHoldZoom(wrapEl) {
       const ts = (item && item.ts) ? item.ts : (safeJson('riff_my_wave_cache', null)?.ts || 0);
       if (Date.now() - ts < 4 * 3600 * 1000) return true;
     }
-    return await loadHomePage(forceRefresh);
+    if (_vibeInflightPromise) return _vibeInflightPromise;
+    if (forceRefresh && _vibeLastForceAt && (Date.now() - _vibeLastForceAt < 5000) && Array.isArray(state.vibeTracks) && state.vibeTracks.length > 0) {
+      return true;
+    }
+    if (forceRefresh) _vibeLastForceAt = Date.now();
+    _vibeInflightPromise = Promise.resolve(loadHomePage(forceRefresh)).finally(() => {
+      _vibeInflightPromise = null;
+    });
+    return await _vibeInflightPromise;
   }
 
   async function loadHomePage(isRefresh = false) {
@@ -39612,9 +39663,11 @@ function bindCoverHoldZoom(wrapEl) {
     const hasWave = Array.isArray(myWaveCurrentTracks) && myWaveCurrentTracks.length > 0;
 
     if (!cached || cached.day !== today || !Array.isArray(cached.mixes) || !cached.mixes.length || cached.mixes.some(m => !Array.isArray(m.tracks) || m.tracks.length < 90)) {
-      setTimeout(() => {
-        if (!state.mixesBusy) generateDailyMixes(false);
-      }, 3000);
+      if (!(document.documentElement.classList.contains('riff-web') && (document.documentElement.classList.contains('riff-mobile-start') || window.innerWidth <= 760))) {
+        setTimeout(() => {
+          if (!state.mixesBusy) generateDailyMixes(false);
+        }, 3000);
+      }
     }
 
     if (!hasWave && mixes.length === 0 && !state.mixesBusy) {
@@ -40192,6 +40245,7 @@ function bindCoverHoldZoom(wrapEl) {
   }
 
   async function updateOfflineStorageUI() {
+    if (document.documentElement.classList.contains('riff-web')) return;
     const elSize = document.getElementById('offline-library-size');
     if (!elSize) return;
     try {
@@ -43162,7 +43216,9 @@ function bindCoverHoldZoom(wrapEl) {
         hasDrawnPausedFrame = false;
         startVisualizers();
       }
-      loadSyncedLyrics(restoreTrack.title, restoreTrack.artist, state.loadToken);
+      if (!(document.documentElement.classList.contains('riff-web') && (document.documentElement.classList.contains('riff-mobile-start') || window.innerWidth <= 760))) {
+        loadSyncedLyrics(restoreTrack.title, restoreTrack.artist, state.loadToken);
+      }
     }
   }
   dismissBootSkeleton();
@@ -44247,6 +44303,7 @@ function bindCoverHoldZoom(wrapEl) {
      
     const syncYtAccountBadge = async () => {
       if (!state.serverPort) return;
+      if (document.documentElement.classList.contains('riff-web') && (document.documentElement.classList.contains('riff-mobile-start') || window.innerWidth <= 760)) return;
       try {
         const res = await fetch(`http://127.0.0.1:${state.serverPort}/api/youtube-account-info`).then(r => r.json()).catch(() => null);
         if (res && res.loggedIn && res.user && (res.user.name || res.user.avatar)) {
@@ -44601,10 +44658,13 @@ function bindCoverHoldZoom(wrapEl) {
   const runDeferredStartup = () => {
     if (runDeferredStartup._ran) return;
     runDeferredStartup._ran = true;
-    loadPlugins();
+    const isMobileWeb = document.documentElement.classList.contains('riff-web') && (document.documentElement.classList.contains('riff-mobile-start') || window.innerWidth <= 760);
+    if (!isMobileWeb) loadPlugins();
     fetchPersonalVibe();
-    loadCustomThemes();
-    checkToolsStatus(false);
+    if (!isMobileWeb) {
+      loadCustomThemes();
+      checkToolsStatus(false);
+    }
   };
   if (window.__riffSplashDone) setTimeout(runDeferredStartup, 50);
   else {
@@ -44811,6 +44871,7 @@ function bindCoverHoldZoom(wrapEl) {
       if (alreadyStarted) return;
       window.clearInterval(window.__riffCloudSyncTimer);
       window.__riffCloudSyncTimer = window.setInterval(async () => {
+        if (document.documentElement.classList.contains('riff-web') && state.isLoadingTrack) return;
         try {
           const snapshot = await (window.__riffMusicSnapshot?.() || window.__RIFF_STORAGE_MAP__ || {});
           const result = await window.electronAPI.cloudSyncFavorites(snapshot);

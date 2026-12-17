@@ -18,7 +18,33 @@ window.riffMobile=function(s,p){
  document.body.appendChild(root);
  const $=sel=>root.querySelector(sel),bar=$('#rmBar'),full=$('#rmFull'),list=$('#rmRows'),lyrics=$('#rmLyrics'),seek=$('input[type=range]');
  const tabs=[...root.querySelectorAll('nav button')];
- let tab=0,serial=0,cur,lines,active,drag=false,signature='',waveRefreshPromise=null,waveRefreshAgain=false,waveRenderAfter=false,wasWaveActive=!!s.myWaveActive,prefetchBudget=1;
+ let tab=0,serial=0,cur,lines,active,drag=false,signature='',waveRefreshPromise=null,waveRefreshAgain=false,waveRenderAfter=false,wasWaveActive=!!s.myWaveActive,prefetchBudget=6,prefetchQueue=[],prefetchBusy=false,prefetchGen=0,lastWaveAt=0;
+ function warmSpeculative(t){
+   if(!t||t.platform==='local'||navigator.onLine===false||!window.__riffPrefetchTrack)return;
+   window.__riffPrefetchTrack(t,false).catch(()=>{})
+ }
+ function queuePrefetch(t){
+   if(!t||t.platform==='local'||navigator.onLine===false||!window.__riffPrefetchTrack)return;
+   prefetchQueue.push({t,gen:prefetchGen});
+   if(!prefetchBusy)pumpPrefetch()
+ }
+ async function pumpPrefetch(){
+   if(prefetchBusy)return;
+   prefetchBusy=true;
+   try{
+     while(prefetchQueue.length){
+       const job=prefetchQueue.shift();
+       if(!job||job.gen!==prefetchGen)continue;
+       while(s.isLoadingTrack&&job.gen===prefetchGen){await new Promise(r=>setTimeout(r,350))}
+       if(job.gen!==prefetchGen)continue;
+       await window.__riffPrefetchTrack(job.t,false).catch(()=>{});
+       await new Promise(r=>setTimeout(r,120))
+     }
+   }finally{
+     prefetchBusy=false;
+     if(prefetchQueue.length)pumpPrefetch()
+   }
+ }
  const label=t=>t.title||t.name||'Без названия';
  const cover=t=>p.getTrackThumbUrl(t)||t.artwork||'./assets/icon.png';
  function artwork(img,t){
@@ -37,17 +63,14 @@ window.riffMobile=function(s,p){
  function item(tag,text,parent=list){let n=document.createElement(tag);n.textContent=text;parent.appendChild(n);return n}
  function button(text,fn){let b=item('button',text);b.onclick=fn;return b}
  function tracks(rows,context){
-   const q=(rows||[]).filter(Boolean).map(t=>({...t,platform:t.platform||t.source||'ytmusic',url:t.url||t.uri||'',thumbnail:cover(t)}));
-   const prefetchLimit=Math.min(context==='search'?2:1,prefetchBudget);
+   const isChart=context==='chart';
+   const q=(rows||[]).filter(Boolean).map(t=>({...t,...(isChart?{_chartRecording:true}:{}),platform:t.platform||t.source||'ytmusic',url:t.url||t.uri||'',thumbnail:cover(t)}));
+   const prefetchLimit=Math.min(q.length,Math.max(0,prefetchBudget));
    prefetchBudget-=prefetchLimit;
    q.forEach((t,i)=>{
-     if(i<prefetchLimit&&navigator.onLine!==false&&window.__riffPrefetchTrack){
-       window.__riffPrefetchTrack(t).then(()=>{
-         const original=rows?.[i];
-         if(original&&t._preloadedStreamUrl){original._preloadedStreamUrl=t._preloadedStreamUrl;original._preloadedAt=t._preloadedAt;original._preloadedStreamQuality=t._preloadedStreamQuality;original.resolvedYtId=t.resolvedYtId||original.resolvedYtId}
-       }).catch(()=>{})
-     }
-     const b=button('',()=>{if(tab===1&&field.value.trim())remember(field.value.trim());const leavingWave=s.myWaveActive;p.playTrack(t,q,i,context);wasWaveActive=!!s.myWaveActive;if(leavingWave)refreshWave(tab===0);bar.hidden=false});
+     if(i<prefetchLimit)queuePrefetch(t);
+     const b=button('',()=>{if(tab===1&&field.value.trim())remember(field.value.trim());const leavingWave=s.myWaveActive;p.playTrack(t,q,i,context);wasWaveActive=!!s.myWaveActive;if(leavingWave)setTimeout(()=>refreshWave(tab===0),2500);bar.hidden=false});
+     b.addEventListener('pointerdown',()=>warmSpeculative(t),{passive:true});
      b.className='rmRow';let img=item('img','',b);img.loading='lazy';img.alt='';artwork(img,t);
      let name=item('span',label(t),b);item('small',t.artist||'',name);item('i','▶',b);
    });return q.length
@@ -86,6 +109,7 @@ window.riffMobile=function(s,p){
  function refreshWave(renderAfter=false){
    waveRenderAfter=waveRenderAfter||renderAfter;
    if(waveRefreshPromise){waveRefreshAgain=true;return waveRefreshPromise}
+   lastWaveAt=Date.now();
    waveRefreshPromise=(async()=>{
      let result=false,passes=0;
      do{
@@ -188,14 +212,18 @@ window.riffMobile=function(s,p){
    choose.onclick=()=>panel.hidden=!panel.hidden;
    groups.forEach((g,i)=>{if(g.length||!i){let b=item('button',titles[i],panel);b.onclick=()=>{mode=i;show(0)}}});
    const info=()=>window.__riffMusicReady==='error'?'Синхронизация недоступна · Открыть профиль':window.__riffMusicReady?'Найти первые треки':'Подключаем медиатеку…';
+   start.addEventListener('pointerdown',()=>{
+     const source=mode===0?(s.vibeTracks?.length?s.vibeTracks:groups[0]):groups[mode];
+     if(source?.[0])warmSpeculative(source[0])
+   },{passive:true});
    start.onclick=async()=>{
      if(s.myWaveActive&&s.currentTrack&&s.handsetMode===mode){p.togglePlayPause();return}
-     if(mode===0)refreshWave(true);
      const source=mode===0?(s.vibeTracks?.length?s.vibeTracks:groups[0]):groups[mode];
      if(!source.length){show(window.__riffMusicReady==='error'?3:1);return}
      const queue=source.slice();
      s.handsetMode=mode;s.myWaveActive=true;
-     await p.playTrack(queue[0],queue,0);update()
+     await p.playTrack(queue[0],queue,0);update();
+     if(mode===0)setTimeout(()=>refreshWave(false),1800)
    };
    if(!groups[0].length){notice.textContent=info();notice.onclick=start.onclick}
    const rail=item('div','');rail.className='rmRail';
@@ -225,7 +253,8 @@ window.riffMobile=function(s,p){
        let b=item('button','',ribbon);
        item('small',filter===1?'По исполнителю':filter===2?'Из истории':'На основе твоей музыки',b);
        const name=item('span','',b);name.innerHTML=svg('play');name.append(title);
-       b.onclick=()=>{const leavingWave=s.myWaveActive;s.myWaveActive=false;p.playTrack(q[0],q,0,'playlist');wasWaveActive=false;if(leavingWave)refreshWave(tab===0)};
+       b.addEventListener('pointerdown',()=>{if(q?.[0])warmSpeculative(q[0])},{passive:true});
+       b.onclick=()=>{const leavingWave=s.myWaveActive;s.myWaveActive=false;p.playTrack(q[0],q,0,'playlist');wasWaveActive=false;if(leavingWave)setTimeout(()=>refreshWave(tab===0),2500)};
      }
    };
    if(!pools[filter].length)filter=0;
@@ -234,7 +263,7 @@ window.riffMobile=function(s,p){
      const b=item('button',name,mix);b.classList.toggle('selected',i===filter);
      b.onclick=()=>{filter=i;mix.querySelectorAll('button').forEach(n=>n.classList.toggle('selected',n===b));refresh()}
    });
-   if(groups[0].length){refresh();item('h2','Для вас');tracks(groups[0].slice(0,15),'playlist')}
+   if(groups[0].length){refresh();item('h2','Для вас');tracks(groups[0].slice(0,15),'playlist');if(fav[0])queuePrefetch(fav[0]);if(recent[0])queuePrefetch(recent[0])}
    else {mix.hidden=true;ribbon.hidden=true}
    button('Тренды  ›',()=>show(5));update()
  }
@@ -383,14 +412,15 @@ window.riffMobile=function(s,p){
  }
 
  async function show(n,submitted=false,skipWaveRefresh=false){
-   prefetchBudget=n===1?2:1;
+   prefetchGen++;prefetchQueue=[];
+   prefetchBudget=n===0?5:n===1?4:5;
    clearTimeout(delay);root.dataset.page=n;titlebar.hidden=n===0;up.hidden=n!==7;settings.hidden=n!==3;
    cancelAnimationFrame(frame);
    root.classList.toggle('home',n===0);root.classList.toggle('charts',n===5);root.classList.remove('scrolled');
    $('h1').hidden=n===0;
    tab=n;let id=++serial;list.replaceChildren();main.classList.remove('rmPageIn');void main.offsetWidth;main.classList.add('rmPageIn');$('main').scrollTop=0;$('form').hidden=n!==1;
    tabs.forEach((b,i)=>b.classList.toggle('selected',n===i));$('h1').textContent=names[n]||'Очередь';
-   if(n===0){home();if(!skipWaveRefresh)refreshWave(true)}
+   if(n===0){home();if(!skipWaveRefresh&&(!s.vibeTracks?.length||Date.now()-lastWaveAt>8000))refreshWave(true)}
    else if(n===7){$('h1').textContent='Настройки';tabs[3].classList.add('selected');preferences()}
    else if(n===5){$('h1').textContent='Тренды';item('p','Загрузка…');try{let rows=await get('top-chart?country=ru');if(id===serial){list.replaceChildren();if(!tracks(rows,'chart'))item('p','Чарт пока пуст')}}catch{if(id===serial)list.textContent='Чарт сейчас недоступен'}}
    else if(n===6)return;
