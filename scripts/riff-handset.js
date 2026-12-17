@@ -46,6 +46,7 @@ window.riffMobile=function(s,p){
    }
  }
  const label=t=>t.title||t.name||'Без названия';
+ const isAllowed=(t,ctx)=>!t?false:(ctx==='favorites'||ctx==='playlist'||(!p.isTrackBlocked?.(t)&&!p.isArtistBlocked?.(t.artist)));
  const cover=t=>p.getTrackThumbUrl(t)||t.artwork||'./assets/icon.png';
  function artwork(img,t){
    const sources=[cover(t)];
@@ -64,7 +65,7 @@ window.riffMobile=function(s,p){
  function button(text,fn){let b=item('button',text);b.onclick=fn;return b}
  function tracks(rows,context){
    const isChart=context==='chart';
-   const q=(rows||[]).filter(Boolean).map(t=>({...t,...(isChart?{_chartRecording:true}:{}),platform:t.platform||t.source||'ytmusic',url:t.url||t.uri||'',thumbnail:cover(t)}));
+   const q=(rows||[]).filter(t=>isAllowed(t,context)).map(t=>({...t,...(isChart?{_chartRecording:true}:{}),platform:t.platform||t.source||'ytmusic',url:t.url||t.uri||'',thumbnail:cover(t)}));
    const prefetchLimit=Math.min(q.length,Math.max(0,prefetchBudget));
    prefetchBudget-=prefetchLimit;
    q.forEach((t,i)=>{
@@ -136,13 +137,63 @@ window.riffMobile=function(s,p){
     for(const d of online)option(d.text,async()=>{await p.switchDevice(d.value);$('#rmOutputName').textContent=d.text.replace(/\s*[·•].*$/,'')})
    }catch{hint.textContent='Не удалось получить список устройств'}
  };
- $('#rmBan').onclick=()=>{p.toggleBlockTrack(s.currentTrack);update()};
+ $('#rmBan').onclick=async()=>{
+   const curTrack=s.currentTrack;if(!curTrack)return;
+   const wasBlocked=!!p.isTrackBlocked?.(curTrack);
+   p.toggleBlockTrack(curTrack);
+   if(!wasBlocked){
+     try{
+       const mf=JSON.parse(localStorage.getItem('riff_mix_feedback')||'{}');
+       mf.dislikedTracks=Array.isArray(mf.dislikedTracks)?mf.dislikedTracks:[];
+       if(!mf.dislikedTracks.some(x=>p.isSameTrack?.(x,curTrack)))mf.dislikedTracks.unshift({id:curTrack.id||'',url:curTrack.url||'',title:curTrack.title||'',artist:curTrack.artist||''});
+       localStorage.setItem('riff_mix_feedback',JSON.stringify(mf));
+     }catch{}
+     s.vibeTracks=(s.vibeTracks||[]).filter(x=>!p.isSameTrack?.(x,curTrack)&&!p.isTrackBlocked?.(x)&&!p.isArtistBlocked?.(x?.artist));
+     if(Array.isArray(s.queue)){
+       const curIdx=s.queueIndex||0;
+       s.queue=s.queue.filter((x,i)=>i===curIdx||(!p.isSameTrack?.(x,curTrack)&&!p.isTrackBlocked?.(x)&&!p.isArtistBlocked?.(x?.artist)));
+     }
+     try{localStorage.removeItem('riff_my_wave_cache')}catch{}
+     try{if(window.HomeCache?.store)delete window.HomeCache.store.home_vibe}catch{}
+     p.collectDislikeTracks?.();
+     syncImportedState();
+     const hasMore=(s.queue||[]).some((x,i)=>i>(s.queueIndex||0)&&!p.isTrackBlocked?.(x)&&!p.isArtistBlocked?.(x?.artist));
+     if(hasMore){await p.playNext();refreshWave(tab===0)}
+     else{const a=audio;if(a)a.pause();await refreshWave(tab===0);const fresh=(s.vibeTracks||[]).filter(x=>!p.isTrackBlocked?.(x)&&!p.isArtistBlocked?.(x?.artist));if(fresh.length){s.queue=fresh.map(x=>({...x,_isRecommended:true}));await p.playTrack(s.queue[0],s.queue,0,'wave')}}
+   }
+   update();
+   if(tab===0||tab===4||tab===5)show(tab,false,true);
+ };
  $('#rmSave').onclick=()=>$('#rmHeart').click();
  $('#rmShare').onclick=async()=>{
    const t=s.currentTrack, text=[t.artist,label(t)].filter(Boolean).join(' — '),url=/^https:\/\/(music\.)?(www\.)?youtube\.com\//.test(t.url)?t.url:undefined;
    try{if(navigator.share)await navigator.share({text,url});else{await navigator.clipboard.writeText(url||text);menu('Скопировано')}}catch(e){if(e.name!=='AbortError')menu(text)}
  };
- $('#rmMore').onclick=()=>{menu(label(s.currentTrack));option('Найти исполнителя',()=>{closePlayer();find(s.currentTrack.artist||'')});option('Очередь',()=>$('#rmQueue').click());option('Настройки',()=>{closePlayer();show(7)})};
+ $('#rmMore').onclick=()=>{
+   menu(label(s.currentTrack));
+   if(s.currentTrack?.artist){
+     const art=s.currentTrack.artist,artBlocked=!!p.isArtistBlocked?.(art);
+     option(artBlocked?('Вернуть: '+art):('Не предлагать: '+art),async()=>{
+       p.toggleBlockArtist?.(art);
+       if(!artBlocked){
+         s.vibeTracks=(s.vibeTracks||[]).filter(x=>!p.isArtistBlocked?.(x?.artist));
+         if(Array.isArray(s.queue)){
+           const curIdx=s.queueIndex||0;
+           s.queue=s.queue.filter((x,i)=>i===curIdx||!p.isArtistBlocked?.(x?.artist));
+         }
+         try{localStorage.removeItem('riff_my_wave_cache')}catch{}
+         try{if(window.HomeCache?.store)delete window.HomeCache.store.home_vibe}catch{}
+         const hasMore=(s.queue||[]).some((x,i)=>i>(s.queueIndex||0)&&!p.isTrackBlocked?.(x)&&!p.isArtistBlocked?.(x?.artist));
+         if(hasMore){await p.playNext();refreshWave(tab===0)}
+         else{const a=audio;if(a)a.pause();await refreshWave(tab===0);const fresh=(s.vibeTracks||[]).filter(x=>!p.isTrackBlocked?.(x)&&!p.isArtistBlocked?.(x?.artist));if(fresh.length){s.queue=fresh.map(x=>({...x,_isRecommended:true}));await p.playTrack(s.queue[0],s.queue,0,'wave')}}
+       }
+       update();if(tab===0||tab===4||tab===5)show(tab,false,true);
+     });
+   }
+   option('Найти исполнителя',()=>{closePlayer();find(s.currentTrack.artist||'')});
+   option('Очередь',()=>$('#rmQueue').click());
+   option('Настройки',()=>{closePlayer();show(7)})
+ };
  $('#rmSeed').onclick=()=>{const t=s.currentTrack;closePlayer();if(p.startTrackWaveRadio){p.startTrackWaveRadio(t);return}s.myWaveActive=true;s.handsetMode=0;refreshWave(false);p.playTrack(t,[t,...(s.vibeTracks||[]).filter(x=>!p.isSameTrack(x,t)).map(x=>({...x,_isRecommended:true}))],0,'wave')};
  const names=tabs.map(b=>b.textContent);
  tabs.forEach((b,i)=>{b.setAttribute('aria-label',names[i]);b.innerHTML=svg(['music','search','heart','user'][i])});
@@ -200,8 +251,8 @@ window.riffMobile=function(s,p){
    let img=item('img','',parent);img.alt='';artwork(img,t)
  }
  function home(){
-   const fav=s.favorites||[],recent=s.history||[],wave=s.vibeTracks||[];
-   const groups=[wave.length?wave:fav.length?fav:recent,fav,recent];
+   const fav=s.favorites||[],recent=(s.history||[]).filter(t=>isAllowed(t,'history')),wave=(s.vibeTracks||[]).filter(t=>isAllowed(t,'wave'));
+   const groups=[wave.length?wave:fav.filter(t=>isAllowed(t,'wave')).length?fav.filter(t=>isAllowed(t,'wave')):recent,fav,recent];
    const titles=['Для вас','Мне нравится','История'];
    if(!groups[mode].length)mode=0;
    const hero=item('div','');hero.className='rmHero';
