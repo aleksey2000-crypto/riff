@@ -70,7 +70,7 @@ window.riffMobile=function(s,p){
  }
 
  const label=t=>t.title||t.name||'Без названия';
- const isAllowed=(t,ctx)=>!t?false:(ctx==='favorites'||ctx==='playlist'||(!p.isTrackBlocked?.(t)&&!p.isArtistBlocked?.(t.artist)));
+ const isAllowed=(t,ctx)=>!t?false:(ctx==='favorites'||ctx==='playlist'||(!p.isTrackBlocked?.(t)&&!p.isArtistBlocked?.(t.artist)&&((ctx!=='wave'&&ctx!=='chart')||!window.__riffIsOriginalTrack||window.__riffIsOriginalTrack(t))));
  const cover=t=>p.getTrackThumbUrl(t)||t.artwork||'./assets/icon.png';
  const trackKey=t=>String(t?.id||'')+'|'+String(t?.title||'').toLowerCase()+'|'+String(t?.artist||'').toLowerCase();
  function artwork(img,t){
