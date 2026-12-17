@@ -2684,6 +2684,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.cachedTrackIds = cachedTrackIds;
 
   async function refreshCachedTrackIds() {
+    if (document.documentElement.classList.contains('riff-web')) return;
     try {
       const port = (state && state.serverPort) || 38472;
       const res = await fetch(`http://127.0.0.1:${port}/api/offline-library`);
@@ -2704,6 +2705,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function isTrackLocallyCached(t) {
     if (!t) return false;
+    if (document.documentElement.classList.contains('riff-web')) return false;
     if (t.isCached || (typeof isStaticTikTokTrack === 'function' && isStaticTikTokTrack(t))) return true;
     const cid = typeof cleanTrackId === 'function' ? cleanTrackId(t.id) : String(t.id || '').replace(/[^a-zA-Z0-9_-]/g, '_');
     if (cid && cachedTrackIds.has(cid)) return true;
@@ -7461,15 +7463,56 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   const nextTrackPreloadPromises = new WeakMap();
+  const streamPrefetchPromises = new Map();
+  const streamPrefetchCache = new Map();
 
-  function prefetchTrackStreamOnce(track) {
+  function getStreamCacheKey(track, quality = localStorage.getItem('riff_audio_quality') || 'medium') {
+    if (!track) return '';
+    const id = track._exactRemoteVideo || track.resolvedYtId || track.id || track.url || '';
+    const clean = id ? String(id).trim() : `${track.artist || ''}\n${track.title || ''}`;
+    return `${clean}::${quality}`;
+  }
+
+  function applyCachedStreamToTrack(track, quality = localStorage.getItem('riff_audio_quality') || 'medium') {
+    if (!track) return false;
+    const key = getStreamCacheKey(track, quality);
+    const cached = key ? streamPrefetchCache.get(key) : null;
+    if (!cached) return false;
+    if (Date.now() - cached.preloadedAt > 180000) {
+      streamPrefetchCache.delete(key);
+      return false;
+    }
+    track._preloadedStreamUrl = cached.streamUrl;
+    track._preloadedAt = cached.preloadedAt;
+    track._preloadedStreamQuality = cached.quality;
+    if (cached.resolvedId && /^[a-zA-Z0-9_-]{11}$/.test(cached.resolvedId)) {
+      track.resolvedYtId = cached.resolvedId;
+    }
+    return true;
+  }
+
+  function prefetchTrackStreamOnce(track, warmAudio = true) {
     if (!track || track.isCached || track.platform === 'local' || isStaticTikTokTrack(track)) return Promise.resolve();
-    const pending = nextTrackPreloadPromises.get(track);
-    if (pending) return pending;
-    const promise = preloadTrackStream(track).finally(() => {
+    const curQuality = localStorage.getItem('riff_audio_quality') || 'medium';
+    if (applyCachedStreamToTrack(track, curQuality)) {
+      if (warmAudio) warmUpNextAudioBuffer(track._preloadedStreamUrl);
+      return Promise.resolve();
+    }
+    const pendingObj = nextTrackPreloadPromises.get(track);
+    if (pendingObj) return pendingObj;
+    const key = getStreamCacheKey(track, curQuality);
+    const pendingKey = key ? streamPrefetchPromises.get(key) : null;
+    if (pendingKey) {
+      const chained = pendingKey.then(() => { applyCachedStreamToTrack(track, curQuality); });
+      nextTrackPreloadPromises.set(track, chained);
+      return chained;
+    }
+    const promise = preloadTrackStream(track, warmAudio).finally(() => {
       if (nextTrackPreloadPromises.get(track) === promise) nextTrackPreloadPromises.delete(track);
+      if (key && streamPrefetchPromises.get(key) === promise) streamPrefetchPromises.delete(key);
     });
     nextTrackPreloadPromises.set(track, promise);
+    if (key) streamPrefetchPromises.set(key, promise);
     return promise;
   }
   window.__riffPrefetchTrack = prefetchTrackStreamOnce;
@@ -7487,6 +7530,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (warmAudio) warmUpNextAudioBuffer(nextTrack._preloadedStreamUrl);
       return;
     }
+    if (applyCachedStreamToTrack(nextTrack, curQuality)) {
+      if (warmAudio) warmUpNextAudioBuffer(nextTrack._preloadedStreamUrl);
+      return;
+    }
     try {
       const resolvedId = nextTrack.resolvedYtId || nextTrack.id;
       const qQuality = encodeURIComponent(curQuality);
@@ -7497,15 +7544,31 @@ document.addEventListener('DOMContentLoaded', async () => {
       const res = await fetch(fetchUrl);
       const data = await res.json();
       if (data && data.success && data.streamUrl) {
-        if (data.isLocal) {
+        if (data.isLocal && !document.documentElement.classList.contains('riff-web')) {
           nextTrack.isCached = true;
           if (nextTrack.id) cachedTrackIds.add(cleanTrackId(nextTrack.id));
         }
+        const now = Date.now();
         nextTrack._preloadedStreamUrl = data.streamUrl;
-        nextTrack._preloadedAt = Date.now();
+        nextTrack._preloadedAt = now;
         nextTrack._preloadedStreamQuality = curQuality;
         if (data.resolvedId && /^[a-zA-Z0-9_-]{11}$/.test(data.resolvedId)) {
           nextTrack.resolvedYtId = data.resolvedId;
+        }
+        const key = getStreamCacheKey(nextTrack, curQuality);
+        if (key) {
+          streamPrefetchCache.set(key, {
+            streamUrl: data.streamUrl,
+            isHls: !!data.isHls,
+            isLocal: !!data.isLocal,
+            resolvedId: data.resolvedId || '',
+            preloadedAt: now,
+            quality: curQuality
+          });
+          if (streamPrefetchCache.size > 40) {
+            const firstKey = streamPrefetchCache.keys().next().value;
+            if (firstKey) streamPrefetchCache.delete(firstKey);
+          }
         }
         if (warmAudio) warmUpNextAudioBuffer(data.streamUrl);
       }
@@ -7914,9 +7977,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     state.loadToken++;
     const currentToken = state.loadToken;
-    const pendingTrackPreload = nextTrackPreloadPromises.get(track);
+    applyCachedStreamToTrack(track, selectedQuality);
     const currentStreamPreload = track.platform !== 'local' && !track.isCached && !isStaticTikTokTrack(track) && !track._preloadedStreamUrl
-      ? (pendingTrackPreload || preloadTrackStream(track, false)) : null;
+      ? prefetchTrackStreamOnce(track, false) : null;
 
     if (state.currentAbortController) {
       state.currentAbortController.abort();
@@ -8012,14 +8075,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     updateQueueBadge();
     if (state.currentView === 'queue') renderQueueView();
-    // Resolve the following stream while the selected track is still loading/playing.
-    // Rapid skips then reuse the prepared URL instead of starting a cold resolver request.
-    if (!state.isShuffle && state.queueIndex >= 0 && state.queueIndex + 1 < state.queue.length) {
-      setTimeout(() => {
-        if (currentToken === state.loadToken) preloadNextTrackStream();
-      }, 0);
+    // Defer next-track prefetch until after the current track's stream is ready/playing
+    // so yt-dlp and network bandwidth are not split during cold startup.
+    const scheduleNextTrackPrefetch = () => {
+      if (currentToken !== state.loadToken) return;
+      if (!state.isShuffle && state.queueIndex >= 0 && state.queueIndex + 1 < state.queue.length) {
+        preloadNextTrackStream();
+      }
+      if (typeof autoplayEnabled === 'function' && autoplayEnabled()) ensureAutoplayBuffer();
+    };
+    if (!currentStreamPreload) {
+      setTimeout(scheduleNextTrackPrefetch, 1200);
+    } else {
+      currentStreamPreload.finally(() => setTimeout(scheduleNextTrackPrefetch, 800));
     }
-    if (typeof autoplayEnabled === 'function' && autoplayEnabled()) ensureAutoplayBuffer();
 
     track.playedAt = Date.now();
     state.history = state.history.filter(t => !isSameTrack(t, track));
