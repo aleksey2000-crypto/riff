@@ -17,7 +17,7 @@ edit('app.js',s=>s
 .replace(/function initRiffDiskStorageDaemon\(\) \{[^]*?\n\}\)\(\);/,'function initRiffDiskStorageDaemon() {})();')
 .replace('...(window.__RIFF_STORAGE_MAP__ || {}), devsize_favorites:', 'devsize_history: state.history, devsize_favorites:')
 .replace("audioEngine.init(el.nativeAudio);", "if (!(window.AudioContext||window.webkitAudioContext) || /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform==='MacIntel' && navigator.maxTouchPoints>1) return; audioEngine.init(el.nativeAudio);")
-.replaceAll("window.Hls && Hls.isSupported()", "window.Hls && Hls.isSupported() && !el.nativeAudio.canPlayType('application/vnd.apple.mpegurl')")
+.replaceAll("window.Hls && Hls.isSupported()", "window.Hls && Hls.isSupported() && (!el.nativeAudio.canPlayType('application/vnd.apple.mpegurl') || /Android/i.test(navigator.userAgent))")
 .replace("preloadedUrl.includes('.m3u8')", "(/\\.m3u8|audio-proxy\\/hls/.test(preloadedUrl))")
 .replaceAll("parseInt(localStorage.getItem('riff_crossfade') || '0', 10)", '0')
 .replace("queue: (state.queue || []).slice(0, 40)", "queue: state.queue || []")
@@ -45,7 +45,7 @@ edit('app.js',s=>s.replace(/async function renderTrending\(\) \{[^]*?(?=  functi
 "async function renderTrending(){const sec=document.getElementById('sp-trend-sec'),row=document.getElementById('sp-trend');if(!sec||!row)return;const tracks=state.vibeTracks?.length?state.vibeTracks:state.history?.length?state.history:state.favorites||[];sec.hidden=!tracks.length;if(tracks.length)renderTrendingCards(row,tracks.slice(0,18));}\n")
 .replace(".catch((error) => console.warn('[Riff account] background sync failed:', error?.message || error));",".catch(()=>{window.__riffMusicReady='error';});")
 .replace('window.__riffApplySharedMusic?.(result);','window.__riffApplySharedMusic?.(result);window.__riffMusicReady=true;'))
-edit('index.html',s=>s.replace(/(src|href)="(?:\.\/)?(app\.js|riff-web-bridge\.js|mobile-web\.js|mobile-web\.css)(?:\?v=[^"]+)?"/g,'$1="./$2?v=1217g"'))
+edit('index.html',s=>s.replace(/(src|href)="(?:\.\/)?(app\.js|riff-web-bridge\.js|mobile-web\.js|mobile-web\.css)(?:\?v=[^"]+)?"/g,'$1="./$2?v=1217h"'))
 edit('app.js',s=>s.replace('checkToolsStatus(true);','checkToolsStatus(false);')
 .replace('await HomeCache.init();',"if (!localStorage.riff_web_owner) { localStorage.removeItem('riff_my_wave_cache');localStorage.removeItem('riff_daily_mixes'); } await HomeCache.init(); if (!localStorage.riff_web_owner && HomeCache.store) { delete HomeCache.store.home_vibe; delete HomeCache.store.daily_mixes; }")
 .replace('const cachedVibe = !forceRefresh', 'if(!window.__riffMusicReady || !(state.history?.length||state.favorites?.length))return false; const cachedVibe = !forceRefresh'))
@@ -172,11 +172,15 @@ edit('app.js',s=>s
   "      if (track._preloadedStreamUrl && !(track._errorRetryStage > 0)) {\n        const preloadedUrl = track._preloadedStreamUrl;\n        delete track._preloadedStreamUrl;\n        delete track._preloadedAt;",
   "      if (track._preloadedStreamUrl && !(track._errorRetryStage > 0)) {\n        const preloadedUrl = track._preloadedStreamUrl;\n        const preloadedHlsManifest = track._preloadedHlsManifest || '';\n        delete track._preloadedStreamUrl;\n        delete track._preloadedHlsManifest;\n        delete track._preloadedFirstSegUrl;\n        delete track._preloadedAt;"
 )
+.replace(
+  "    if (applyCachedStreamToTrack(track, curQuality)) {\n      if (warmAudio) warmUpNextAudioBuffer(track._preloadedStreamUrl);\n      return Promise.resolve();\n    }\n    const pendingObj = nextTrackPreloadPromises.get(track);\n    if (pendingObj) return pendingObj;\n    const key = getStreamCacheKey(track, curQuality);\n    const pendingKey = key ? streamPrefetchPromises.get(key) : null;\n    if (pendingKey) {\n      const chained = pendingKey.then(() => { applyCachedStreamToTrack(track, curQuality); });",
+  "    if (applyCachedStreamToTrack(track, curQuality)) {\n      if (warmAudio) warmUpNextAudioBuffer(track._preloadedStreamUrl, track._preloadedFirstSegUrl);\n      return Promise.resolve();\n    }\n    const pendingObj = nextTrackPreloadPromises.get(track);\n    if (pendingObj) return warmAudio ? pendingObj.then(() => { warmUpNextAudioBuffer(track._preloadedStreamUrl, track._preloadedFirstSegUrl); }) : pendingObj;\n    const key = getStreamCacheKey(track, curQuality);\n    const pendingKey = key ? streamPrefetchPromises.get(key) : null;\n    if (pendingKey) {\n      const chained = pendingKey.then(() => { if (applyCachedStreamToTrack(track, curQuality) && warmAudio) warmUpNextAudioBuffer(track._preloadedStreamUrl, track._preloadedFirstSegUrl); });"
+)
 .replaceAll('hlsInstance = new Hls({ enableWorker: true,', 'hlsInstance = new Hls({ enableWorker: false,')
 .replace('hlsInstance.loadSource(preloadedUrl);', 'hlsInstance.loadSource(hlsBlobUrlFor(preloadedHlsManifest, preloadedUrl));')
 .replace('hlsInstance.loadSource(data.streamUrl);', 'hlsInstance.loadSource(hlsBlobUrlFor(data.hlsManifest, data.streamUrl));')
 )
-for (const [file,markers] of Object.entries({'app.js':['connectVideoClock(run)','window.riffMobile?.(state','if (isSpTrend && track.listenersText)','riff_repeat_web','hlsBlobUrlFor(preloadedHlsManifest','hlsBlobUrlFor(data.hlsManifest','enableWorker: false','warmUpNextAudioBuffer(data.streamUrl, data.firstSegUrl)'],'riff-web-bridge.js':["set('riffClient','pages')",'new URL(data[k],API_ORIGIN)',"'firstSegUrl'"],'mobile-web.js':['window.riffMobile=function','const shouldWarm=prefetchWarm<2']})){
+for (const [file,markers] of Object.entries({'app.js':['connectVideoClock(run)','window.riffMobile?.(state','if (isSpTrend && track.listenersText)','riff_repeat_web','hlsBlobUrlFor(preloadedHlsManifest','hlsBlobUrlFor(data.hlsManifest','enableWorker: false','warmUpNextAudioBuffer(data.streamUrl, data.firstSegUrl)','warmUpNextAudioBuffer(track._preloadedStreamUrl, track._preloadedFirstSegUrl)','/Android/i.test(navigator.userAgent)'],'riff-web-bridge.js':["set('riffClient','pages')",'new URL(data[k],API_ORIGIN)',"'firstSegUrl'"],'mobile-web.js':['window.riffMobile=function','const shouldWarm=prefetchWarm<2']})){
  const body=fs.readFileSync(base+file,'utf8')
  for(const m of markers)if(!body.includes(m))throw Error('Pages hook missing: '+m)
 }
