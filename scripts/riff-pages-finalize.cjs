@@ -45,7 +45,7 @@ edit('app.js',s=>s.replace(/async function renderTrending\(\) \{[^]*?(?=  functi
 "async function renderTrending(){const sec=document.getElementById('sp-trend-sec'),row=document.getElementById('sp-trend');if(!sec||!row)return;const tracks=state.vibeTracks?.length?state.vibeTracks:state.history?.length?state.history:state.favorites||[];sec.hidden=!tracks.length;if(tracks.length)renderTrendingCards(row,tracks.slice(0,18));}\n")
 .replace(".catch((error) => console.warn('[Riff account] background sync failed:', error?.message || error));",".catch(()=>{window.__riffMusicReady='error';});")
 .replace('window.__riffApplySharedMusic?.(result);','window.__riffApplySharedMusic?.(result);window.__riffMusicReady=true;'))
-edit('index.html',s=>s.replace(/(src|href)="(?:\.\/)?(app\.js|riff-web-bridge\.js|mobile-web\.js|mobile-web\.css)(?:\?v=[^"]+)?"/g,'$1="./$2?v=1217d"'))
+edit('index.html',s=>s.replace(/(src|href)="(?:\.\/)?(app\.js|riff-web-bridge\.js|mobile-web\.js|mobile-web\.css)(?:\?v=[^"]+)?"/g,'$1="./$2?v=1217e"'))
 edit('app.js',s=>s.replace('checkToolsStatus(true);','checkToolsStatus(false);')
 .replace('await HomeCache.init();',"if (!localStorage.riff_web_owner) { localStorage.removeItem('riff_my_wave_cache');localStorage.removeItem('riff_daily_mixes'); } await HomeCache.init(); if (!localStorage.riff_web_owner && HomeCache.store) { delete HomeCache.store.home_vibe; delete HomeCache.store.daily_mixes; }")
 .replace('const cachedVibe = !forceRefresh', 'if(!window.__riffMusicReady || !(state.history?.length||state.favorites?.length))return false; const cachedVibe = !forceRefresh'))
@@ -98,6 +98,32 @@ edit('app.js',s=>s
 .replace('        action: () => {\n          toggleBlockArtist(track.artist);\n        }', '        action: () => {\n          const wasBlocked = isArtistBlocked(track.artist);\n          toggleBlockArtist(track.artist);\n          if (!wasBlocked) {\n            state.vibeTracks = (state.vibeTracks || []).filter(t => !isTrackBlocked(t) && !isArtistBlocked(t.artist));\n            if (Array.isArray(state.queue)) state.queue = state.queue.filter((t, i) => i === state.queueIndex || (!isTrackBlocked(t) && !isArtistBlocked(t.artist)));\n            try { localStorage.removeItem("riff_my_wave_cache"); if (window.HomeCache?.store) delete window.HomeCache.store.home_vibe; } catch (_) {}\n            if (state.currentTrack && isArtistBlocked(state.currentTrack.artist)) playNext();\n          }\n        }')
 .replace('if (forceRefresh && _vibeLastForceAt && (Date.now() - _vibeLastForceAt < 5000) && Array.isArray(state.vibeTracks) && state.vibeTracks.length > 0)', 'if (forceRefresh && _vibeLastForceAt && (Date.now() - _vibeLastForceAt < 5000) && Array.isArray(state.vibeTracks) && state.vibeTracks.length >= 6)')
 .replace('      state.queueIndex = nextIdx;\n      recordPlayedIndex(nextIdx);\n      playTrack(state.queue[nextIdx], state.queue, nextIdx, state.currentTrackContext);', '      if (attempts >= state.queue.length) { state.isPlaying = false; if (el.nativeAudio) el.nativeAudio.pause(); return; }\n      state.queueIndex = nextIdx;\n      recordPlayedIndex(nextIdx);\n      playTrack(state.queue[nextIdx], state.queue, nextIdx, state.currentTrackContext);')
+.replace('    state.localTracks = state.localFiles;\n    const serialized = JSON.stringify(state.localFiles);', [
+  '    state.localTracks = state.localFiles;',
+  '    try {',
+  '      const tasteList = safeJson("riff_local_taste_v1", []);',
+  '      const seenTaste = new Set((Array.isArray(tasteList) ? tasteList : []).map(x => String(x?.artist || "").toLowerCase() + "|" + String(x?.title || "").toLowerCase()));',
+  '      for (const t of newTracks) {',
+  '        if (!t || !t.artist || !t.title) continue;',
+  '        const a = String(t.artist).trim(), ttl = String(t.title).trim();',
+  '        if (!a || a === "Локальный файл" || a === "Unknown Artist" || !ttl || /^(?:track|audio|sound|recording|voice)?[\\s_-]*\\d+$/i.test(ttl)) continue;',
+  '        const tk = a.toLowerCase() + "|" + ttl.toLowerCase();',
+  '        if (seenTaste.has(tk)) continue;',
+  '        seenTaste.add(tk);',
+  '        tasteList.unshift({ artist: a, title: ttl, addedAt: Date.now() });',
+  '      }',
+  '      localStorage.setItem("riff_local_taste_v1", JSON.stringify(tasteList.slice(0, 60)));',
+  '    } catch (_) {}',
+  '    const serialized = JSON.stringify(state.localFiles);'
+].join('\n'))
+.replace('    if (Array.isArray(window.__riffSharedApkTaste?.playlistTaste)) {\n      sources.push(...window.__riffSharedApkTaste.playlistTaste);\n    }', [
+  '    for (const lt of safeJson("riff_local_taste_v1", [])) {',
+  '      if (lt && lt.artist && lt.title) sources.push({ artist: lt.artist, title: lt.title, platform: "ytmusic", source: "ytmusic", _fromLocalImport: true });',
+  '    }',
+  '    if (Array.isArray(window.__riffSharedApkTaste?.playlistTaste)) {',
+  '      sources.push(...window.__riffSharedApkTaste.playlistTaste);',
+  '    }'
+].join('\n'))
 )
 for (const [file,markers] of Object.entries({'app.js':['connectVideoClock(run)','window.riffMobile?.(state','if (isSpTrend && track.listenersText)','riff_repeat_web'],'riff-web-bridge.js':["set('riffClient','pages')",'new URL(data[k],API_ORIGIN)'],'mobile-web.js':['window.riffMobile=function']})){
  const body=fs.readFileSync(base+file,'utf8')

@@ -476,6 +476,8 @@ window.riffMobile=function(s,p){
        try{localStorage.setItem('devsize_playlists',JSON.stringify(s.playlists))}catch{}
        p.renderPlaylistsList?.();
      }else pl=saveImportedPlaylist(name,picked,'',{importedPlatform:'local'});
+     try{localStorage.removeItem('riff_my_wave_cache');if(window.HomeCache?.store)delete window.HomeCache.store.home_vibe}catch{}
+     refreshWave(false);
      openList(pl.name,pl.tracks,'playlist');
    }).catch(()=>menu('Не удалось выбрать файлы'));
  }
@@ -519,11 +521,15 @@ window.riffMobile=function(s,p){
          s.favorites=[...fresh.map(t=>({...t,addedAt:Date.now()})),...s.favorites];
          try{localStorage.setItem('devsize_favorites',JSON.stringify(s.favorites))}catch{}
          await syncImportedState();
+         try{localStorage.removeItem('riff_my_wave_cache');if(window.HomeCache?.store)delete window.HomeCache.store.home_vibe}catch{}
+         refreshWave(false);
          sheet.close();
          openList('Мне нравится',s.favorites,'favorites');
          return;
        }
        const pl=saveImportedPlaylist(data.name||'Импортированный плейлист',tracks,data.cover||'',{importedPlatform:plat,syncUrl:raw,syncPlatform:plat});
+       try{localStorage.removeItem('riff_my_wave_cache');if(window.HomeCache?.store)delete window.HomeCache.store.home_vibe}catch{}
+       refreshWave(false);
        sheet.close();
        openList(pl.name,pl.tracks,'playlist');
      }catch(e){
