@@ -18,10 +18,10 @@ window.riffMobile=function(s,p){
  document.body.appendChild(root);
  const $=sel=>root.querySelector(sel),bar=$('#rmBar'),full=$('#rmFull'),list=$('#rmRows'),lyrics=$('#rmLyrics'),seek=$('input[type=range]');
  const tabs=[...root.querySelectorAll('nav button')];
- let tab=0,serial=0,cur,lines,active,drag=false,signature='',waveRefreshPromise=null,waveRefreshAgain=false,waveRenderAfter=false,wasWaveActive=!!s.myWaveActive,prefetchBudget=6,prefetchQueue=[],prefetchActive=0,prefetchGen=0,lastWaveAt=0;
+ let tab=0,serial=0,cur,lines,active,drag=false,signature='',waveRefreshPromise=null,waveRefreshAgain=false,waveRenderAfter=false,wasWaveActive=!!s.myWaveActive,prefetchBudget=6,prefetchQueue=[],prefetchActive=0,prefetchGen=0,prefetchWarm=0,lastWaveAt=0;
  function warmSpeculative(t){
    if(!t||t.platform==='local'||navigator.onLine===false||!window.__riffPrefetchTrack)return;
-   window.__riffPrefetchTrack(t,false).catch(()=>{})
+   window.__riffPrefetchTrack(t,true).catch(()=>{})
  }
  function queuePrefetch(t){
    if(!t||t.platform==='local'||navigator.onLine===false||!window.__riffPrefetchTrack)return;
@@ -37,7 +37,8 @@ window.riffMobile=function(s,p){
        try{
          while(s.isLoadingTrack&&job.gen===prefetchGen){await new Promise(r=>setTimeout(r,300))}
          if(job.gen!==prefetchGen)return;
-         await window.__riffPrefetchTrack(job.t,false).catch(()=>{});
+         const shouldWarm=prefetchWarm<2;if(shouldWarm)prefetchWarm++;
+         await window.__riffPrefetchTrack(job.t,shouldWarm).catch(()=>{});
        }finally{
          prefetchActive--;
          if(prefetchQueue.length)setTimeout(pumpPrefetch,60)
@@ -584,7 +585,7 @@ window.riffMobile=function(s,p){
  }
 
  async function show(n,submitted=false,skipWaveRefresh=false){
-   prefetchGen++;prefetchQueue=[];
+   prefetchGen++;prefetchQueue=[];prefetchWarm=0;
    prefetchBudget=n===0?5:n===1?4:5;
    clearTimeout(delay);root.dataset.page=n;titlebar.hidden=n===0;up.hidden=n!==7;settings.hidden=n!==3;
    cancelAnimationFrame(frame);
