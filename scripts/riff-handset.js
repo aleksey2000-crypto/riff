@@ -19,6 +19,21 @@ window.riffMobile=function(s,p){
  const $=sel=>root.querySelector(sel),bar=$('#rmBar'),full=$('#rmFull'),list=$('#rmRows'),lyrics=$('#rmLyrics'),seek=$('input[type=range]');
  const tabs=[...root.querySelectorAll('nav button')];
  let tab=0,serial=0,cur,lines,active,drag=false,signature='',waveRefreshPromise=null,waveRefreshAgain=false,waveRenderAfter=false,wasWaveActive=!!s.myWaveActive,prefetchBudget=6,prefetchQueue=[],prefetchActive=0,prefetchGen=0,prefetchWarm=0,lastWaveAt=0;
+ const visibleSet=new Set();let ioTimer=0;
+ const io=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+   for(const e of entries){if(e.isIntersecting)visibleSet.add(e.target);else visibleSet.delete(e.target)}
+   clearTimeout(ioTimer);
+   ioTimer=setTimeout(()=>{
+     if(!root.isConnected)return;
+     let sent=0;
+     for(const b of visibleSet){
+       if(sent>=2||prefetchBudget<=0)break;
+       const t=b._riffTrack;
+       if(!t||t._riffQueued)continue;
+       t._riffQueued=true;prefetchBudget--;sent++;queuePrefetch(t);
+     }
+   },320);
+ }):null;
  function warmSpeculative(t){
    if(!t||t.platform==='local'||navigator.onLine===false||!window.__riffPrefetchTrack)return;
    window.__riffPrefetchTrack(t,true).catch(()=>{})
@@ -37,7 +52,7 @@ window.riffMobile=function(s,p){
        try{
          while(s.isLoadingTrack&&job.gen===prefetchGen){await new Promise(r=>setTimeout(r,300))}
          if(job.gen!==prefetchGen)return;
-         const shouldWarm=prefetchWarm<2;if(shouldWarm)prefetchWarm++;
+         const shouldWarm=prefetchWarm<3;if(shouldWarm)prefetchWarm++;
          await window.__riffPrefetchTrack(job.t,shouldWarm).catch(()=>{});
        }finally{
          prefetchActive--;
@@ -70,8 +85,9 @@ window.riffMobile=function(s,p){
    const prefetchLimit=Math.min(q.length,Math.max(0,prefetchBudget));
    prefetchBudget-=prefetchLimit;
    q.forEach((t,i)=>{
-     if(i<prefetchLimit)queuePrefetch(t);
+     if(i<prefetchLimit){t._riffQueued=true;queuePrefetch(t)}
      const b=button('',()=>{if(tab===1&&field.value.trim())remember(field.value.trim());const leavingWave=s.myWaveActive;p.playTrack(t,q,i,context);wasWaveActive=!!s.myWaveActive;if(leavingWave)setTimeout(()=>refreshWave(tab===0),2500);bar.hidden=false});
+     b._riffTrack=t;if(io&&i>=prefetchLimit)io.observe(b);
      b.addEventListener('pointerdown',()=>warmSpeculative(t),{passive:true});
      b.className='rmRow';let img=item('img','',b);img.loading='lazy';img.alt='';artwork(img,t);
      let name=item('span',label(t),b);item('small',t.artist||'',name);item('i','▶',b);
@@ -585,8 +601,8 @@ window.riffMobile=function(s,p){
  }
 
  async function show(n,submitted=false,skipWaveRefresh=false){
-   prefetchGen++;prefetchQueue=[];prefetchWarm=0;
-   prefetchBudget=n===0?5:n===1?4:5;
+   prefetchGen++;prefetchQueue=[];prefetchWarm=0;visibleSet.clear();clearTimeout(ioTimer);if(io)io.disconnect();
+   prefetchBudget=n===0?8:n===1?6:8;
    clearTimeout(delay);root.dataset.page=n;titlebar.hidden=n===0;up.hidden=n!==7;settings.hidden=n!==3;
    cancelAnimationFrame(frame);
    root.classList.toggle('home',n===0);root.classList.toggle('charts',n===5);root.classList.remove('scrolled');
