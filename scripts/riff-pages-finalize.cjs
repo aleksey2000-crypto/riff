@@ -68,7 +68,7 @@ edit('app.js',s=>s
 .replace('if (!window.__riffMusicReady) return false;', 'if (window.__riffMusicReady!==true || !(state.history?.length||state.favorites?.length))return false;')
 .replace("if(!window.__riffMusicReady ||", "if(window.__riffMusicReady!==true ||")
 .replace('if(prior && prior!==profile.id)', 'if(prior && prior!==String(profile.id))')
-.replace('if (state.history?.length || state.favorites?.length) fetchPersonalVibe(true);','renderTrending();if (state.history?.length || state.favorites?.length) fetchPersonalVibe(true);'))
+.replace('if (state.history?.length || state.favorites?.length) fetchPersonalVibe(true);','renderTrending();if (state.history?.length || state.favorites?.length) fetchPersonalVibe(false);'))
 edit('index.html',s=>s.replaceAll('1215a','1215c'))
 edit('app.js',s=>s.replace("(context === 'search' || context === 'history' || context === 'favorites');","(!queueList?.length && (context === 'search' || context === 'history'));"))
 edit('defaults.json',s=>JSON.stringify({...JSON.parse(s),riff_repeat:'0',riff_shuffle:'0'}))

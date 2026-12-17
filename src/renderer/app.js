@@ -39636,6 +39636,7 @@ function bindCoverHoldZoom(wrapEl) {
     if (!owner) return null;
     const cached = safeJson(MIX_KEY, null);
     if (cached?.owner === owner && cached.day === getLocalDateString() && cached.mixes?.length && cached.mixes.every(m => Array.isArray(m.tracks) && m.tracks.length >= 90)) return cached;
+    if (document.documentElement.classList.contains('riff-web') && (document.documentElement.classList.contains('riff-mobile-start') || window.innerWidth <= 760)) return cached || null;
     if (state.serverPort && !state.mixesBusy) void generateDailyMixes().catch(console.warn);
     return null;
   };

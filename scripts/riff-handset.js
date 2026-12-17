@@ -18,7 +18,7 @@ window.riffMobile=function(s,p){
  document.body.appendChild(root);
  const $=sel=>root.querySelector(sel),bar=$('#rmBar'),full=$('#rmFull'),list=$('#rmRows'),lyrics=$('#rmLyrics'),seek=$('input[type=range]');
  const tabs=[...root.querySelectorAll('nav button')];
- let tab=0,serial=0,cur,lines,active,drag=false,signature='',waveRefreshPromise=null,waveRefreshAgain=false,waveRenderAfter=false,wasWaveActive=!!s.myWaveActive,prefetchBudget=6,prefetchQueue=[],prefetchBusy=false,prefetchGen=0,lastWaveAt=0;
+ let tab=0,serial=0,cur,lines,active,drag=false,signature='',waveRefreshPromise=null,waveRefreshAgain=false,waveRenderAfter=false,wasWaveActive=!!s.myWaveActive,prefetchBudget=6,prefetchQueue=[],prefetchActive=0,prefetchGen=0,lastWaveAt=0;
  function warmSpeculative(t){
    if(!t||t.platform==='local'||navigator.onLine===false||!window.__riffPrefetchTrack)return;
    window.__riffPrefetchTrack(t,false).catch(()=>{})
@@ -26,23 +26,23 @@ window.riffMobile=function(s,p){
  function queuePrefetch(t){
    if(!t||t.platform==='local'||navigator.onLine===false||!window.__riffPrefetchTrack)return;
    prefetchQueue.push({t,gen:prefetchGen});
-   if(!prefetchBusy)pumpPrefetch()
+   pumpPrefetch()
  }
  async function pumpPrefetch(){
-   if(prefetchBusy)return;
-   prefetchBusy=true;
-   try{
-     while(prefetchQueue.length){
-       const job=prefetchQueue.shift();
-       if(!job||job.gen!==prefetchGen)continue;
-       while(s.isLoadingTrack&&job.gen===prefetchGen){await new Promise(r=>setTimeout(r,350))}
-       if(job.gen!==prefetchGen)continue;
-       await window.__riffPrefetchTrack(job.t,false).catch(()=>{});
-       await new Promise(r=>setTimeout(r,120))
-     }
-   }finally{
-     prefetchBusy=false;
-     if(prefetchQueue.length)pumpPrefetch()
+   while(prefetchActive<2&&prefetchQueue.length){
+     const job=prefetchQueue.shift();
+     if(!job||job.gen!==prefetchGen)continue;
+     prefetchActive++;
+     (async()=>{
+       try{
+         while(s.isLoadingTrack&&job.gen===prefetchGen){await new Promise(r=>setTimeout(r,300))}
+         if(job.gen!==prefetchGen)return;
+         await window.__riffPrefetchTrack(job.t,false).catch(()=>{});
+       }finally{
+         prefetchActive--;
+         if(prefetchQueue.length)setTimeout(pumpPrefetch,60)
+       }
+     })()
    }
  }
  const label=t=>t.title||t.name||'Без названия';
@@ -420,7 +420,7 @@ window.riffMobile=function(s,p){
    $('h1').hidden=n===0;
    tab=n;let id=++serial;list.replaceChildren();main.classList.remove('rmPageIn');void main.offsetWidth;main.classList.add('rmPageIn');$('main').scrollTop=0;$('form').hidden=n!==1;
    tabs.forEach((b,i)=>b.classList.toggle('selected',n===i));$('h1').textContent=names[n]||'Очередь';
-   if(n===0){home();if(!skipWaveRefresh&&(!s.vibeTracks?.length||Date.now()-lastWaveAt>8000))refreshWave(true)}
+   if(n===0){home();if(!skipWaveRefresh&&!s.vibeTracks?.length)refreshWave(true)}
    else if(n===7){$('h1').textContent='Настройки';tabs[3].classList.add('selected');preferences()}
    else if(n===5){$('h1').textContent='Тренды';item('p','Загрузка…');try{let rows=await get('top-chart?country=ru');if(id===serial){list.replaceChildren();if(!tracks(rows,'chart'))item('p','Чарт пока пуст')}}catch{if(id===serial)list.textContent='Чарт сейчас недоступен'}}
    else if(n===6)return;
@@ -450,7 +450,7 @@ window.riffMobile=function(s,p){
  const commitSeek=()=>{if(!drag)return;const dur=Number(seek.max)||0,value=Math.max(0,Math.min(dur,Number(seek.value)||0));drag=false;s._pendingResumeTime=0;try{audio.currentTime=value}catch{}seek.value=value;update()};
  seek.onchange=commitSeek;seek.onpointerup=commitSeek;seek.onkeyup=e=>{if(['ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key))commitSeek()};
  function update(){
-   const waveActive=!!s.myWaveActive;if(wasWaveActive&&!waveActive)refreshWave(tab===0);wasWaveActive=waveActive;
+   const waveActive=!!s.myWaveActive;if(wasWaveActive&&!waveActive)setTimeout(()=>refreshWave(false),2500);wasWaveActive=waveActive;
    let t=s.currentTrack;bar.hidden=!t;
    const glyph=s.isPlaying?'pause':'play',waveIcon=$('#rmStart i');
    if(waveIcon){const k=s.myWaveActive&&s.handsetMode===mode?glyph:'play';if(waveIcon.dataset.k!==k){waveIcon.dataset.k=k;waveIcon.innerHTML=svg(k)}}if(!t){cur=null;return}
