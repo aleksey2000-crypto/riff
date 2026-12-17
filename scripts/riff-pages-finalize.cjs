@@ -16,7 +16,7 @@ edit('riff-web-bridge.js',s=>s.replace('  async function accessToken() {','  var
 edit('app.js',s=>s
 .replace(/function initRiffDiskStorageDaemon\(\) \{[^]*?\n\}\)\(\);/,'function initRiffDiskStorageDaemon() {})();')
 .replace('...(window.__RIFF_STORAGE_MAP__ || {}), devsize_favorites:', 'devsize_history: state.history, devsize_favorites:')
-.replace("audioEngine.init(el.nativeAudio);", "if (!(window.AudioContext||window.webkitAudioContext) || /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform==='MacIntel' && navigator.maxTouchPoints>1) return; audioEngine.init(el.nativeAudio);")
+.replace("audioEngine.init(el.nativeAudio);", "if (!(window.AudioContext||window.webkitAudioContext) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || navigator.platform==='MacIntel' && navigator.maxTouchPoints>1) return; audioEngine.init(el.nativeAudio);")
 .replaceAll("window.Hls && Hls.isSupported()", "window.Hls && Hls.isSupported() && (!el.nativeAudio.canPlayType('application/vnd.apple.mpegurl') || /Android/i.test(navigator.userAgent))")
 .replace("preloadedUrl.includes('.m3u8')", "(/\\.m3u8|audio-proxy\\/hls/.test(preloadedUrl))")
 .replaceAll("parseInt(localStorage.getItem('riff_crossfade') || '0', 10)", '0')
@@ -139,11 +139,11 @@ edit('app.js',s=>s
     "            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);",
     "            const segBlob = URL.createObjectURL(new Blob([bytes], { type: 'video/mp2t' }));",
     "            finalManifest = finalManifest.replace(firstSegUrl, segBlob);",
-    "            setTimeout(() => { try { URL.revokeObjectURL(segBlob); } catch (_) {} }, 120000);",
+    "            setTimeout(() => { try { URL.revokeObjectURL(segBlob); } catch (_) {} }, 900000);",
     "          } catch (_) {}",
     "        }",
     "        const u = URL.createObjectURL(new Blob([finalManifest], { type: 'application/vnd.apple.mpegurl' }));",
-    "        setTimeout(() => { try { URL.revokeObjectURL(u); } catch (_) {} }, 120000);",
+    "        setTimeout(() => { try { URL.revokeObjectURL(u); } catch (_) {} }, 900000);",
     "        return u;",
     "      } catch (_) {}",
     "    }",
@@ -193,11 +193,12 @@ edit('app.js',s=>s
   "    if (applyCachedStreamToTrack(track, curQuality)) {\n      if (warmAudio) warmUpNextAudioBuffer(track._preloadedStreamUrl);\n      return Promise.resolve();\n    }\n    const pendingObj = nextTrackPreloadPromises.get(track);\n    if (pendingObj) return pendingObj;\n    const key = getStreamCacheKey(track, curQuality);\n    const pendingKey = key ? streamPrefetchPromises.get(key) : null;\n    if (pendingKey) {\n      const chained = pendingKey.then(() => { applyCachedStreamToTrack(track, curQuality); });",
   "    if (applyCachedStreamToTrack(track, curQuality)) {\n      if (warmAudio) warmUpNextAudioBuffer(track._preloadedStreamUrl, track._preloadedFirstSegUrl, track._preloadedFirstSegB64);\n      return Promise.resolve();\n    }\n    const pendingObj = nextTrackPreloadPromises.get(track);\n    if (pendingObj) return warmAudio ? pendingObj.then(() => { warmUpNextAudioBuffer(track._preloadedStreamUrl, track._preloadedFirstSegUrl, track._preloadedFirstSegB64); }) : pendingObj;\n    const key = getStreamCacheKey(track, curQuality);\n    const pendingKey = key ? streamPrefetchPromises.get(key) : null;\n    if (pendingKey) {\n      const chained = pendingKey.then(() => { if (applyCachedStreamToTrack(track, curQuality) && warmAudio) warmUpNextAudioBuffer(track._preloadedStreamUrl, track._preloadedFirstSegUrl, track._preloadedFirstSegB64); });"
 )
-.replaceAll('hlsInstance = new Hls({ enableWorker: true,', 'hlsInstance = new Hls({ enableWorker: false,')
+.replaceAll('hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true, startFragPrefetch: true, maxBufferLength: 8, maxMaxBufferLength: 16, maxBufferSize: 3 * 1024 * 1024 });', 'hlsInstance = new Hls({ enableWorker: false, lowLatencyMode: false, startFragPrefetch: true, maxBufferLength: 240, maxMaxBufferLength: 600, maxBufferSize: 40 * 1024 * 1024, backBufferLength: 30 });')
+.replace('  function handleVisibilityChange(visible) {\n    state.isWindowVisible = visible;', '  function handleVisibilityChange(visible) {\n    state.isWindowVisible = visible;\n    if (!visible && el.nativeAudio && !el.nativeAudio.paused) {\n      if (hlsInstance) { try { hlsInstance.startLoad(); } catch (_) {} }\n      if (\'mediaSession\' in navigator) { try { navigator.mediaSession.playbackState = \'playing\'; updateMediaPositionState(); } catch (_) {} }\n    }')
 .replace('hlsInstance.loadSource(preloadedUrl);', 'hlsInstance.loadSource(hlsBlobUrlFor(preloadedHlsManifest, preloadedUrl, preloadedFirstSegUrl, preloadedFirstSegB64));')
 .replace('hlsInstance.loadSource(data.streamUrl);', 'hlsInstance.loadSource(hlsBlobUrlFor(data.hlsManifest, data.streamUrl, data.firstSegUrl, data.firstSegB64));')
 )
-for (const [file,markers] of Object.entries({'app.js':['connectVideoClock(run)','window.riffMobile?.(state','if (isSpTrend && track.listenersText)','riff_repeat_web','hlsBlobUrlFor(preloadedHlsManifest, preloadedUrl, preloadedFirstSegUrl','hlsBlobUrlFor(data.hlsManifest, data.streamUrl, data.firstSegUrl','enableWorker: false','warmUpNextAudioBuffer(data.streamUrl, data.firstSegUrl, data.firstSegB64)','warmUpNextAudioBuffer(track._preloadedStreamUrl, track._preloadedFirstSegUrl, track._preloadedFirstSegB64)','/Android/i.test(navigator.userAgent)',"&seg0=1' : '&seg0=0'"],'riff-web-bridge.js':["set('riffClient','pages')",'new URL(data[k],API_ORIGIN)',"'firstSegUrl'","set('seg0','1')"],'mobile-web.js':['window.riffMobile=function','const shouldWarm=prefetchWarm<3','IntersectionObserver','glideLyricsTo']})){
+for (const [file,markers] of Object.entries({'app.js':['connectVideoClock(run)','window.riffMobile?.(state','if (isSpTrend && track.listenersText)','riff_repeat_web','hlsBlobUrlFor(preloadedHlsManifest, preloadedUrl, preloadedFirstSegUrl','hlsBlobUrlFor(data.hlsManifest, data.streamUrl, data.firstSegUrl','enableWorker: false','maxBufferLength: 240','/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)','warmUpNextAudioBuffer(data.streamUrl, data.firstSegUrl, data.firstSegB64)','warmUpNextAudioBuffer(track._preloadedStreamUrl, track._preloadedFirstSegUrl, track._preloadedFirstSegB64)',"&seg0=1' : '&seg0=0'"],'riff-web-bridge.js':["set('riffClient','pages')",'new URL(data[k],API_ORIGIN)',"'firstSegUrl'","set('seg0','1')"],'mobile-web.js':['window.riffMobile=function','const shouldWarm=prefetchWarm<3','IntersectionObserver','glideLyricsTo']})){
  const body=fs.readFileSync(base+file,'utf8')
  for(const m of markers)if(!body.includes(m))throw Error('Pages hook missing: '+m)
 }
