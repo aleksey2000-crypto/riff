@@ -78,7 +78,7 @@ for (const name of ['app.js', 'styles.css']) {
       '',
       "  if (document.documentElement.classList.contains('riff-web') && !window.__riffWebPlaybackPersistenceBound) {",
       '    window.__riffWebPlaybackPersistenceBound = true;',
-      "    window.addEventListener('pagehide', saveLastPlaybackState, { capture: true });",
+      "    window.addEventListener('pagehide', () => { saveLastPlaybackState(); try { if (el.nativeAudio && !el.nativeAudio.paused) pauseSmooth(); } catch (_) {} }, { capture: true });",
       "    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLastPlaybackState(); }, { capture: true });",
       '  }'
     ].join('\n'));
