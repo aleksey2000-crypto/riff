@@ -279,7 +279,11 @@ window.riffMobile=function(s,p){
    waveRenderAfter=waveRenderAfter||renderAfter;
    if(waveRefreshPromise){waveRefreshAgain=true;return waveRefreshPromise}
    lastWaveAt=Date.now();
+   const hadWaveBefore=Boolean((s.vibeTracks||[]).length);
    waveRefreshPromise=(async()=>{
+     if(!(s.history?.length||s.favorites?.length)&&window.__riffSyncPromise){
+       await Promise.resolve(window.__riffSyncPromise).catch(()=>{});
+     }
      let result=false,passes=0;
      do{
        waveRefreshAgain=false;
@@ -291,7 +295,7 @@ window.riffMobile=function(s,p){
        }
        passes++;
      }while(waveRefreshAgain&&passes<2);
-     if(waveRenderAfter&&tab===0)show(0,false,true);
+     if((waveRenderAfter||(!hadWaveBefore&&(s.vibeTracks||[]).length))&&tab===0){const y=main.scrollTop;show(0,false,true);main.scrollTop=y}
      return result;
    })().finally(()=>{waveRefreshPromise=null;waveRefreshAgain=false;waveRenderAfter=false});
    return waveRefreshPromise;
@@ -386,26 +390,45 @@ window.riffMobile=function(s,p){
 
  function home(){
    const fav=s.favorites||[],recent=(s.history||[]).filter(t=>isAllowed(t,'history')),wave=(s.vibeTracks||[]).filter(t=>isAllowed(t,'wave'));
+   const wavePending=Boolean(navigator.onLine!==false&&(window.__riffNeedFreshTabWave||(!wave.length&&!window.__riffMusicReady))&&!wave.length);
    const wavePool=wave.length?wave:(fav.filter(t=>isAllowed(t,'wave')).length?fav.filter(t=>isAllowed(t,'wave')):recent);
 
    // 1. MyWaveHero (APK Dot Wave + "Моя волна" + white circle Play/Pause)
    const heroBtn=action(list,'rmWaveCard','Моя волна',async()=>{
      if(s.myWaveActive&&s.currentTrack){p.togglePlayPause();update();return}
-     if(window.__riffNeedFreshTabWave&&navigator.onLine!==false)await refreshWave(false);
-     const freshWave=(s.vibeTracks||[]).filter(t=>isAllowed(t,'wave'));
-     const activePool=freshWave.length?freshWave:(fav.filter(t=>isAllowed(t,'wave')).length?fav.filter(t=>isAllowed(t,'wave')):recent);
-     if(!activePool.length){show(window.__riffMusicReady==='error'?3:1);return}
-     const q=activePool.slice().map(t=>({...t,_isRecommended:true}));
-     s.myWaveActive=true;p.rememberStartedWaveKeys?.(q);
-     await p.playTrack(q[0],q,0,'wave');update();
-     setTimeout(()=>refreshWave(false),1800);
+     if(heroBtn.dataset.busy==='1')return;
+     heroBtn.dataset.busy='1';
+     const sub=heroBtn.querySelector('.rmWaveText small');
+     if(sub)sub.textContent='Подбираем свежую волну…';
+     try{
+       if(!(s.history?.length||s.favorites?.length)&&window.__riffSyncPromise){
+         await Promise.resolve(window.__riffSyncPromise).catch(()=>{});
+       }
+       const curWave=(s.vibeTracks||[]).filter(t=>isAllowed(t,'wave'));
+       if((window.__riffNeedFreshTabWave||!curWave.length)&&navigator.onLine!==false){
+         await refreshWave(false);
+       }
+       const freshWave=(s.vibeTracks||[]).filter(t=>isAllowed(t,'wave'));
+       const activePool=freshWave.length?freshWave:(fav.filter(t=>isAllowed(t,'wave')).length?fav.filter(t=>isAllowed(t,'wave')):recent);
+       if(!activePool.length){show(window.__riffMusicReady==='error'?3:1);return}
+       const q=activePool.slice().map(t=>({...t,_isRecommended:true}));
+       s.myWaveActive=true;p.rememberStartedWaveKeys?.(q);
+       await p.playTrack(q[0],q,0,'wave');update();
+       setTimeout(()=>refreshWave(false),1800);
+     }finally{
+       delete heroBtn.dataset.busy;
+       if(sub&&sub.isConnected){
+         const nowPending=Boolean(navigator.onLine!==false&&window.__riffNeedFreshTabWave&&!(s.vibeTracks||[]).filter(t=>isAllowed(t,'wave')).length);
+         sub.textContent=(s.myWaveActive&&s.isPlaying)?'Играет для тебя':nowPending?'Собираем свежую волну…':'Музыка по твоему вкусу';
+       }
+     }
    },false);
-   heroBtn.addEventListener('pointerdown',()=>{if(wavePool[0])warmSpeculative(wavePool[0])},{passive:true});
+   heroBtn.addEventListener('pointerdown',()=>{if(wave[0])warmSpeculative(wave[0])},{passive:true});
    const cvs=item('canvas','',heroBtn);dotWave(cvs);
    const foot=node('div','rmWaveFoot',heroBtn);
    const wText=node('div','rmWaveText',foot);
    item('strong','Моя волна',wText);
-   item('small',(s.myWaveActive&&s.isPlaying)?'Играет для тебя':'Музыка по твоему вкусу',wText);
+   item('small',(s.myWaveActive&&s.isPlaying)?'Играет для тебя':wavePending?'Собираем свежую волну…':'Музыка по твоему вкусу',wText);
    const playCir=node('span','rmWavePlay',foot);
    playCir.innerHTML=svg((s.myWaveActive&&s.isPlaying)?'pause':'play');
 
@@ -433,15 +456,26 @@ window.riffMobile=function(s,p){
    if(wave.length>=4){
      mixesRaw.push({title:'Микс дня 1',tracks:wave.slice(0,18)});
      if(wave.length>=12)mixesRaw.push({title:'Микс дня 2',tracks:wave.slice(6,24)});
-   }else if(wavePool.length){
+   }else if(wavePool.length&&!wavePending){
      mixesRaw.push({title:'Микс дня 1',tracks:wavePool.slice(0,18)});
    }
    if(fav.length>=4)mixesRaw.push({title:'Твой топ',tracks:fav.slice(0,18)});
    if(recent.length>=4)mixesRaw.push({title:'Недавний ритм',tracks:recent.slice(0,18)});
 
-   if(mixesRaw.length){
+   if(mixesRaw.length||wavePending){
      heading('Подборки для вас','sync',()=>refreshWave(true),true);
      const mRail=node('div','rmMixRail',list);
+     if(wavePending&&wave.length<4){
+       for(const nm of ['Микс дня 1','Микс дня 2']){
+         const card=node('div','rmMixCard rmMixLoading',mRail);
+         const box=node('div','rmMosaic',card);
+         for(let i=0;i<4;i++)node('div','rmMixPh',box);
+         node('span','rmMixBadge',box,'MIX');
+         box.onclick=()=>{if(!waveRefreshPromise)refreshWave(true)};
+         item('strong',nm,card);
+         item('small','Собираем свежую подборку…',card);
+       }
+     }
      mixesRaw.forEach((mx,idx)=>{
        const card=node('div','rmMixCard',mRail);
        const box=node('div','rmMosaic',card);
@@ -1033,7 +1067,8 @@ window.riffMobile=function(s,p){
    }
    const target=document.getElementById('riff-device-target');if(target?.selectedOptions?.[0])$('#rmOutputName').textContent=target.selectedOptions[0].textContent.replace(/\s*[·•].*$/,'');
  }
- setInterval(()=>{if(document.hidden||root.hidden||!root.offsetWidth)return;update();let key=[s.vibeTracks?.[0]?.id,s.vibeTracks.length,s.favorites.length,s.history.length,s.playlists?.length,s.history[0]?.id,window.__riffMusicReady].join();if(key!==signature){signature=key;if(tab===0||tab===2||tab===3){const y=main.scrollTop;show(tab,false,true);main.scrollTop=y}}},600);
+ setInterval(()=>{if(document.hidden||root.hidden||!root.offsetWidth)return;update();let key=[s.vibeTracks?.[0]?.id,s.vibeTracks.length,s.favorites.length,s.history.length,s.playlists?.length,s.history[0]?.id,window.__riffMusicReady,Boolean(window.__riffNeedFreshTabWave)].join();if(key!==signature){signature=key;if(tab===0||tab===2||tab===3){const y=main.scrollTop;show(tab,false,true);main.scrollTop=y}}},600);
+ window.addEventListener('riff-library',()=>{if(document.hidden||root.hidden||!root.offsetWidth)return;let key=[s.vibeTracks?.[0]?.id,s.vibeTracks.length,s.favorites.length,s.history.length,s.playlists?.length,s.history[0]?.id,window.__riffMusicReady,Boolean(window.__riffNeedFreshTabWave)].join();if(key!==signature){signature=key;if(tab===0||tab===2||tab===3){const y=main.scrollTop;show(tab,false,true);main.scrollTop=y}}});
  ['playing','pause','seeked','loadedmetadata','durationchange','timeupdate','loadstart'].forEach(e=>audio.addEventListener(e,update));
  show(0);update();
 }

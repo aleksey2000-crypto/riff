@@ -84,6 +84,8 @@ body:has(#riff-video-panel) #rmFull #rmLyrics{height:15vh}
 #handset .rmMixCard{width:154px;flex:none;display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:0;position:relative}
 #handset .rmMosaic{position:relative;width:154px;height:154px;border-radius:18px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2px;background:#141418;border:1px solid var(--b1)}
 #handset .rmMosaic img{width:100%;height:100%;object-fit:cover;display:block}
+#handset .rmMixPh{width:100%;height:100%;background:linear-gradient(135deg,rgba(255,255,255,.07),rgba(255,255,255,.02));animation:rmShimmer 1.3s ease-in-out infinite}
+@keyframes rmShimmer{0%,100%{opacity:.45}50%{opacity:.95}}
 #handset .rmMixBadge{position:absolute;top:7px;left:7px;padding:3px 7px;border-radius:7px;background:rgba(0,0,0,.68);color:var(--fg);font-size:9.5px;font-weight:800;letter-spacing:.4px}
 #handset .rmMixShare{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,.68);color:#fff;z-index:2}
 #handset .rmMixShare svg{width:14px;height:14px}
