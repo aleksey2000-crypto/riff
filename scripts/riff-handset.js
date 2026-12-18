@@ -220,9 +220,27 @@ window.riffMobile=function(s,p){
    option(blocked?'Убрать дизлайк':'Не нравится · исключить',async()=>{
      p.toggleBlockTrack(t);
      if(!blocked){
-       s.vibeTracks=(s.vibeTracks||[]).filter(x=>!p.isSameTrack?.(x,t)&&!p.isTrackBlocked?.(x));
+       try{
+         const mf=JSON.parse(localStorage.getItem('riff_mix_feedback')||'{}');
+         mf.dislikedTracks=Array.isArray(mf.dislikedTracks)?mf.dislikedTracks:[];
+         if(!mf.dislikedTracks.some(x=>p.isSameTrack?.(x,t)))mf.dislikedTracks.unshift({id:t.id||'',url:t.url||'',title:t.title||'',artist:t.artist||''});
+         localStorage.setItem('riff_mix_feedback',JSON.stringify(mf));
+       }catch{}
+       s.vibeTracks=(s.vibeTracks||[]).filter(x=>!p.isSameTrack?.(x,t)&&!p.isTrackBlocked?.(x)&&!p.isArtistBlocked?.(x?.artist));
+       if(Array.isArray(s.queue)){
+         const curIdx=s.queueIndex||0;
+         s.queue=s.queue.filter((x,i)=>i===curIdx||(!p.isSameTrack?.(x,t)&&!p.isTrackBlocked?.(x)&&!p.isArtistBlocked?.(x?.artist)));
+       }
+       try{localStorage.removeItem('riff_my_wave_cache')}catch{}
+       try{if(window.HomeCache?.store)delete window.HomeCache.store.home_vibe}catch{}
+       p.collectDislikeTracks?.();
+       syncImportedState();
        if(s.currentTrack&&p.isSameTrack?.(s.currentTrack,t))await p.playNext?.();
        refreshWave(tab===0);
+     }else{
+       try{localStorage.removeItem('riff_my_wave_cache')}catch{}
+       try{if(window.HomeCache?.store)delete window.HomeCache.store.home_vibe}catch{}
+       p.collectDislikeTracks?.();
      }
      update();if(tab===0||tab===4||tab===5)show(tab,false,true);
    });
@@ -290,7 +308,7 @@ window.riffMobile=function(s,p){
        result=await Promise.resolve().then(()=>p.fetchPersonalVibe?.(true)).catch(()=>false);
        if(s.myWaveActive&&s.currentTrack){
          const remaining=Math.max(0,(s.queue?.length||0)-1-(s.queueIndex||0));
-         const fresh=(s.vibeTracks||[]).filter(t=>!p.isSameTrack(t,s.currentTrack)&&!(s.queue||[]).some(q=>p.isSameTrack(q,t))).map(t=>({...t,_isRecommended:true}));
+         const fresh=(s.vibeTracks||[]).filter(t=>isAllowed(t,'wave')&&!p.isSameTrack(t,s.currentTrack)&&!(s.queue||[]).some(q=>p.isSameTrack(q,t))).map(t=>({...t,_isRecommended:true}));
          if(remaining<2&&fresh.length){s.queue=[...(s.queue||[]),...fresh]}
        }
        passes++;
