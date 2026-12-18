@@ -77,18 +77,19 @@
       var bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(artist + '\n' + title));
       return prefix + Array.from(new Uint8Array(bytes)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('');
     }
-    for (var track of favorites.slice(0, 250)) {
-      if (!track || !track.title || !track.artist || track.isLocal || track.platform === 'local') continue;
+    for (var track of favorites.slice(-250)) {
+      if (!track || !track.title || track.isLocal || track.platform === 'local') continue;
       var key = await keyFor(track, 'favorite:');
       if (byKey.get(key) && byKey.get(key).selected === true) continue;
-      changes.push({ key: key, value: { title: track.title, artist: track.artist, selected: true, addedAt: Number(track.addedAt || Date.now()), track: track } });
+      changes.push({ key: key, value: { title: track.title, artist: track.artist || '', selected: true, addedAt: Number(track.addedAt || Date.now()), track: track } });
     }
     for (var edit of edits) {
       var item = edit && edit.track;
-      if (!owner || edit.owner !== owner || !item || !item.title || !item.artist || typeof edit.selected !== 'boolean') continue;
+      if (!item || !item.title || typeof edit.selected !== 'boolean') continue;
+      if (owner && edit.owner && edit.owner !== owner) continue;
       var editKey = await keyFor(item, 'favorite:');
       if (byKey.get(editKey) && byKey.get(editKey).selected === edit.selected) continue;
-      changes.push({ key: editKey, value: { title: item.title, artist: item.artist, selected: edit.selected, addedAt: edit.selected ? Number(edit.addedAt || Date.now()) : undefined, track: item } });
+      changes.push({ key: editKey, value: { title: item.title, artist: item.artist || '', selected: edit.selected, addedAt: edit.selected ? Number(edit.addedAt || Date.now()) : undefined, track: item } });
     }
     var history = Array.isArray(storage.devsize_history) ? storage.devsize_history : [];
     for (var played of history.slice(0, 80)) {
