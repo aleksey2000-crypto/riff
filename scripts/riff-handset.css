@@ -79,7 +79,7 @@ body:has(#riff-video-panel) #rmFull #rmLyrics{height:15vh}
 #handset .rmQuickTile span{flex:1;min-width:0;padding:0 10px;font-size:12.5px;font-weight:750;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 
 /* MixMosaic horizontal row */
-#handset .rmMixRail,#handset .rmRail{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;overscroll-behavior-y:none;touch-action:pan-x;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -14px;padding:2px 14px 4px}
+#handset .rmMixRail,#handset .rmRail{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -14px;padding:2px 14px 4px}
 #handset .rmMixRail::-webkit-scrollbar,#handset .rmRail::-webkit-scrollbar,#handset .rmPills::-webkit-scrollbar{display:none}
 #handset .rmMixCard{width:154px;flex:none;display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:0;position:relative}
 #handset .rmMosaic{position:relative;width:154px;height:154px;border-radius:18px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2px;background:#141418;border:1px solid var(--b1)}
@@ -186,7 +186,7 @@ body:has(#riff-video-panel) #rmFull #rmLyrics{height:15vh}
 #handset form .rmClear{width:34px;height:34px;color:var(--grey)}
 #handset form .rmClear svg{width:18px;height:18px}
 
-#handset .rmPills{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;padding:4px 0;margin-bottom:10px}
+#handset .rmPills{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x pan-y;padding:4px 0;margin-bottom:10px}
 #handset .rmPills button{min-height:34px;padding:0 14px;border-radius:999px;background:var(--s1);border:1px solid var(--b1);color:var(--grey);font-size:12.5px;font-weight:650;white-space:nowrap;flex:none}
 #handset .rmPills button.active{background:#e5e5e5;border-color:#e5e5e5;color:#000;font-weight:750}
 

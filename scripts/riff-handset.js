@@ -391,8 +391,11 @@ window.riffMobile=function(s,p){
    // 1. MyWaveHero (APK Dot Wave + "Моя волна" + white circle Play/Pause)
    const heroBtn=action(list,'rmWaveCard','Моя волна',async()=>{
      if(s.myWaveActive&&s.currentTrack){p.togglePlayPause();update();return}
-     if(!wavePool.length){show(window.__riffMusicReady==='error'?3:1);return}
-     const q=wavePool.slice().map(t=>({...t,_isRecommended:true}));
+     if(window.__riffNeedFreshTabWave&&navigator.onLine!==false)await refreshWave(false);
+     const freshWave=(s.vibeTracks||[]).filter(t=>isAllowed(t,'wave'));
+     const activePool=freshWave.length?freshWave:(fav.filter(t=>isAllowed(t,'wave')).length?fav.filter(t=>isAllowed(t,'wave')):recent);
+     if(!activePool.length){show(window.__riffMusicReady==='error'?3:1);return}
+     const q=activePool.slice().map(t=>({...t,_isRecommended:true}));
      s.myWaveActive=true;p.rememberStartedWaveKeys?.(q);
      await p.playTrack(q[0],q,0,'wave');update();
      setTimeout(()=>refreshWave(false),1800);
