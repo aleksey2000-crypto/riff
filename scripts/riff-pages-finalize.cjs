@@ -46,7 +46,7 @@ edit('app.js',s=>s.replace(/async function renderTrending\(\) \{[^]*?(?=  functi
 "async function renderTrending(){const sec=document.getElementById('sp-trend-sec'),row=document.getElementById('sp-trend');if(!sec||!row)return;const tracks=state.vibeTracks?.length?state.vibeTracks:state.history?.length?state.history:state.favorites||[];sec.hidden=!tracks.length;if(tracks.length)renderTrendingCards(row,tracks.slice(0,18));}\n")
 .replace(".catch((error) => console.warn('[Riff account] background sync failed:', error?.message || error));",".catch(()=>{ if (!(state.history?.length || state.favorites?.length)) window.__riffMusicReady='error'; });")
 .replace('window.__riffApplySharedMusic?.(result);','window.__riffApplySharedMusic?.(result);window.__riffMusicReady=true;'))
-edit('index.html',s=>s.replace(/(src|href)="(?:\.\/)?(app\.js|riff-web-bridge\.js|mobile-web\.js|mobile-web\.css)(?:\?v=[^"]+)?"/g,'$1="./$2?v=1219ios2"'))
+edit('index.html',s=>s.replace(/(src|href)="(?:\.\/)?(app\.js|riff-web-bridge\.js|mobile-web\.js|mobile-web\.css)(?:\?v=[^"]+)?"/g,'$1="./$2?v=1219ios3"'))
 edit('app.js',s=>s.replace('checkToolsStatus(true);','checkToolsStatus(false);')
 .replace('await HomeCache.init();',"if (!localStorage.riff_web_owner) { localStorage.removeItem('riff_my_wave_cache');localStorage.removeItem('riff_daily_mixes'); } await HomeCache.init(); if (!localStorage.riff_web_owner && HomeCache.store) { delete HomeCache.store.home_vibe; delete HomeCache.store.daily_mixes; } try { window.__riffNeedFreshTabWave = navigator.onLine !== false; const rolling = safeJson('riff_web_seen_waves_v1', []); const freshRolling = Array.isArray(rolling) ? rolling.filter(x => x && (!x.ts || Date.now() - Number(x.ts) < 12 * 3600 * 1000)).slice(0, 50) : []; const prevW = safeJson('riff_my_wave_cache', null)?.tracks || HomeCache.store?.home_vibe?.value || []; const combined = [...(Array.isArray(prevW) ? prevW.slice(0, 24) : []), ...freshRolling].slice(0, 50); if (combined.length) window.__riffPrevWaveAvoid = combined; if (navigator.onLine !== false) { if (HomeCache.store) delete HomeCache.store.home_vibe; localStorage.removeItem('riff_my_wave_cache'); } } catch (_) {}")
 .replace('const cachedVibe = !forceRefresh', 'if (!(state.history?.length||state.favorites?.length) || (window.__riffMusicReady!==true && !localStorage.riff_web_owner)) return false; if (window.__riffNeedFreshTabWave && navigator.onLine !== false) forceRefresh = true; const cachedVibe = !forceRefresh'))
@@ -70,6 +70,17 @@ edit('riff-web-bridge.js',s=>s.replace("var target = PREFIX + '/engine'", "var t
 "if(url.pathname==='/api/stream-info'&&!/[?&]seg0=/.test(url.search)&&window.Hls&&Hls.isSupported()&&(!document.createElement('audio').canPlayType('application/vnd.apple.mpegurl')||/Android/i.test(navigator.userAgent))){url.searchParams.set('seg0','1');}" +
 "var edgeRes=await originalFetch('https://riff-music-edge.alekseyrazdobreev2000.workers.dev'+url.pathname+url.search,{method:init.method||'GET',headers:edgeHeaders,body:init.body,cache:'no-store',credentials:'omit',signal:init.signal||AbortSignal.timeout(url.pathname==='/api/stream-info'?9500:12000)});",
 "if(edgeRes&&edgeRes.ok)return edgeRes;",
+"if(edgeRes.status===502 && url.pathname==='/api/stream-info' && url.searchParams.get('nativeHls')==='1' && !url.searchParams.has('bust') && !init.signal?.aborted){",
+"  url.searchParams.set('bust',String(Date.now()));",
+"  var retryController=new AbortController();",
+"  var cancelRetry=()=>retryController.abort();",
+"  var retryTimer=setTimeout(cancelRetry,3000);",
+"  init.signal?.addEventListener('abort',cancelRetry,{once:true});",
+"  try {",
+"    var retryResponse=await originalFetch('https://riff-music-edge.alekseyrazdobreev2000.workers.dev'+url.pathname+url.search,{headers:edgeHeaders,cache:'no-store',credentials:'omit',signal:retryController.signal});",
+"    if(retryResponse.ok)return retryResponse;",
+"  } finally {clearTimeout(retryTimer);init.signal?.removeEventListener('abort',cancelRetry);}",
+"}",
 "}catch(_){}",
 "}",
 "if(url.pathname==='/api/search'){url.searchParams.set('platform','ytmusic');var q=url.searchParams.get('q')||'';var map={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'};if(/[А-Яа-яЁё]/.test(q))url.searchParams.set('q',q.replace(/[А-Яа-яЁё]/g,c=>map[c.toLowerCase()]||c).toLowerCase());} if(url.pathname==='/api/vibe'&&init.method==='POST'&&init.body){try{var payload=JSON.parse(init.body);payload.source='ytmusic';init.body=JSON.stringify(payload)}catch(_){}} if(url.pathname==='/api/stream-info'){url.searchParams.set('riffClient','pages');if(!/[?&]riffClient=/.test(target))target+=(target.includes('?')?'&':'?')+'riffClient=pages';}"
