@@ -250,33 +250,59 @@ window.riffMobile=function(s,p){
    option('Поделиться',()=>shareTrack(t));
  }
 
- async function shareTrack(t){
-   if(!t)return;
-   try{
-     const id=await fetch('https://92.5.154.152.nip.io/r-links',{
-       method:'POST',headers:{'Content-Type':'application/json'},
-       body:JSON.stringify({k:'track',u:account.name||'Пользователь Riff',t:label(t),items:[{i:t.id||'',r:t.url||'',n:label(t),a:t.artist||''}]})
-     }).then(r=>r.ok?r.text():'');
-     const url=id&&/^[\w-]{12}$/.test(id.trim())?('https://music.rifflrc.xyz/s/?'+id.trim()):(/^https:\/\/(music\.)?(www\.)?youtube\.com\//.test(t.url)?t.url:'https://music.rifflrc.xyz/');
-     const text='Поделился с Riff · '+label(t)+(t.artist?' — '+t.artist:'')+'\n'+url;
-     if(navigator.share)await navigator.share({text,url});
-     else{await navigator.clipboard.writeText(url);menu('Ссылка скопирована')}
-   }catch(e){if(e?.name!=='AbortError')menu([label(t),t.artist].filter(Boolean).join(' — '))}
+ function shareTrack(t){
+   if(t)return shareBundle('track',label(t),[t]);
  }
 
  async function shareBundle(kind,title,rows){
    if(!rows?.length)return;
+   menu('Создаём ссылку…');
+   const pending=content.firstChild;
+   const current=()=>sheet.open&&content.firstChild===pending;
+   const controller=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),12000);
    try{
      const payload={
        k:kind,u:account.name||'Пользователь Riff',t:title,
        items:rows.slice(0,1000).map(x=>({i:x.id||'',r:x.url||'',n:label(x),a:x.artist||''}))
      };
-     const id=await fetch('https://92.5.154.152.nip.io/r-links',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}).then(r=>r.ok?r.text():'');
-     const url=id&&/^[\w-]{12}$/.test(id.trim())?'https://music.rifflrc.xyz/s/?'+id.trim():'https://music.rifflrc.xyz/';
-     const text='Поделился с Riff · '+title+'\n'+url;
-     if(navigator.share)await navigator.share({text,url});
-     else{await navigator.clipboard.writeText(url);menu('Ссылка скопирована')}
-   }catch(e){if(e?.name!=='AbortError')menu('Не удалось создать ссылку')}
+     // The link endpoint accepts JSON but does not handle OPTIONS preflight.
+     const res=await fetch('https://92.5.154.152.nip.io/r-links',{
+       method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+       body:JSON.stringify(payload),signal:controller.signal
+     });
+     const id=(await res.text()).trim();
+     if(!res.ok||!/^[\w-]{12}$/.test(id))throw Error();
+     if(!current())return;
+     const url='https://rifflrc.xyz/?s='+id;
+     const caption=kind==='track'&&rows[0].artist?title+' — '+rows[0].artist:title;
+     menu(caption);
+     const field=item('input','',content);
+     field.readOnly=true;
+     field.value=url;
+     field.setAttribute('aria-label','Ссылка Riff');
+     field.style.cssText='box-sizing:border-box;width:100%;font-size:16px;color:white;background:#101014;border:1px solid #444;border-radius:12px;padding:10px;user-select:text;-webkit-user-select:text';
+     field.onclick=()=>field.select();
+     const status=item('p','',content);
+     status.setAttribute('aria-live','polite');
+     function button(text,fn){
+       const b=item('button',text,content);
+       b.type='button';b.onclick=fn;
+     }
+     button('Скопировать ссылку',async()=>{
+       try{await navigator.clipboard.writeText(url);status.textContent='Ссылка скопирована'}
+       catch{field.focus();field.select();status.textContent='Скопируйте выделенную ссылку'}
+     });
+     // Keep native sharing inside a fresh user gesture on iOS.
+     if(navigator.share)button('Поделиться',async()=>{
+       try{await navigator.share({title:caption,text:caption,url})}
+       catch(e){if(e?.name!=='AbortError')status.textContent='Скопируйте ссылку ниже'}
+     });
+   }catch{
+     if(!current())return;
+     menu('Не удалось создать ссылку');
+     option('Повторить',()=>shareBundle(kind,title,rows));
+   }finally{clearTimeout(timer)}
  }
 
  async function get(path){
