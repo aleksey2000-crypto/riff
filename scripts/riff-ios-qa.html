@@ -10,14 +10,18 @@ a.onerror=()=>add('ERROR '+a.error.code)
 a.onplaying=()=>add(names[i]+' '+a.currentTime.toFixed(1)+'s +'+Math.round(performance.now()-start)+'ms')
 a.ontimeupdate=()=>{
  if(a.currentTime>1 && a.currentTime<30&&!a.seeking)a.currentTime=41
- if(a.currentTime>51&&!a.paused){a.pause();add(names[i]+' PASS 51s');if(!i){i++;run()}else b.textContent='DONE'}
+ if(a.currentTime>49&&!a.paused){a.pause();add(names[i]+' PASS 49s');if(!i&&urls[1]){i++;run()}else b.textContent='DONE'}
 }
 function run(){start=performance.now();a.src=urls[i];a.play().catch(e=>add(e.name))}
-b.onclick=()=>{b.disabled=true;run()}
-Promise.all(['Secm739Xqyk','HrB0P-ApTm4'].map(async id=>{
-const r=await fetch('https://riff-music-edge.alekseyrazdobreev2000.workers.dev/api/stream-info?id='+id+'&platform=ytmusic&quality=medium&nativeHls=1&seg0=0')
-const j=await r.json()
-if(!j.isHls||j.resolvedId!==id)throw Error(id+' '+r.status)
-return j.streamUrl
-})).then(u=>{urls=u;b.disabled=false;add('Ready')}).catch(e=>add(String(e)))
+b.onclick=()=>{b.disabled=true;i=urls[0]?0:1;run()}
+Promise.all(['Secm739Xqyk','HrB0P-ApTm4'].map(async (id,k)=>{
+ for(let n=0;n<3;n++){
+ try{
+ const r=await fetch('https://riff-music-edge.alekseyrazdobreev2000.workers.dev/api/stream-info?id='+id+'&platform=ytmusic&quality=medium&nativeHls=1&seg0=0&title='+names[k]+'&artist='+(k?'Big%20Baby%20Tape':'shadowraze')+(n?'&bust='+Date.now():''))
+ const j=await r.json()
+ add(names[k]+' '+r.status+' '+j.colo+' '+(j.client||j.fallback))
+ if(j.isHls&&j.resolvedId===id){urls[k]=j.streamUrl;b.disabled=false;return}
+ }catch(e){add(String(e))}
+ }
+}))
 </script>
