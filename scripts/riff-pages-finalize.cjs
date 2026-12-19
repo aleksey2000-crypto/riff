@@ -8,6 +8,7 @@ edit('riff-web-bridge.js',s=>s.replace('  async function accessToken() {','  var
 .replace("return originalFetch(target, init);", [
 "if(!init.signal) init.signal=AbortSignal.timeout(30000);",
 "var response=await originalFetch(target, init);",
+"if(response.status===402){notifySubscriptionRequired(await response.clone().json().catch(function(){return {};}));return response;}",
 "if(url.pathname!=='/api/stream-info'||!response.ok)return response;",
 "var data=await response.json();",
 "for(const k of ['streamUrl','proxyUrl','firstSegUrl'])if(data[k])data[k]=new URL(data[k],API_ORIGIN).href;",
@@ -63,12 +64,16 @@ edit('riff-web-bridge.js',s=>s.replace("var target = PREFIX + '/engine'", "var t
 .replace("init.credentials = 'omit';", [
 "init.credentials = 'omit';",
 "if(url.pathname==='/api/vibe'||url.pathname==='/api/search'||url.pathname==='/api/track-radio'||(url.pathname==='/api/stream-info'&&url.searchParams.get('forceYtDlp')!=='1'&&['','ytmusic','youtube','ytmix'].includes((url.searchParams.get('platform')||'').toLowerCase()))){",
+"var edgeTok='';try{edgeTok=await fetchEdgeToken(false);}catch(tokErr){return new Response(JSON.stringify({code:'SUBSCRIPTION_REQUIRED',error:(tokErr&&tokErr.message)||'Подписка Riff не активна.'}),{status:402,headers:{'Content-Type':'application/json'}});}",
 "try{",
 "var edgeHeaders=new Headers();",
+"edgeHeaders.set('Authorization','Bearer '+edgeTok);",
 "if(url.pathname==='/api/stream-info' && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1))){url.searchParams.set('nativeHls','1');url.searchParams.set('seg0','0');}",
 "if(init.headers&&init.headers.get&&init.headers.get('Content-Type'))edgeHeaders.set('Content-Type',init.headers.get('Content-Type'));",
 "if(url.pathname==='/api/stream-info'&&!/[?&]seg0=/.test(url.search)&&window.Hls&&Hls.isSupported()&&(!document.createElement('audio').canPlayType('application/vnd.apple.mpegurl')||/Android/i.test(navigator.userAgent))){url.searchParams.set('seg0','1');}" +
 "var edgeRes=await originalFetch('https://riff-music-edge.alekseyrazdobreev2000.workers.dev'+url.pathname+url.search,{method:init.method||'GET',headers:edgeHeaders,body:init.body,cache:'no-store',credentials:'omit',signal:init.signal||AbortSignal.timeout(url.pathname==='/api/stream-info'?9500:12000)});",
+"if(edgeRes&&edgeRes.status===401){try{edgeTok=await fetchEdgeToken(true);edgeHeaders.set('Authorization','Bearer '+edgeTok);edgeRes=await originalFetch('https://riff-music-edge.alekseyrazdobreev2000.workers.dev'+url.pathname+url.search,{method:init.method||'GET',headers:edgeHeaders,body:init.body,cache:'no-store',credentials:'omit',signal:init.signal||AbortSignal.timeout(url.pathname==='/api/stream-info'?9500:12000)});}catch(e2){return new Response(JSON.stringify({code:'SUBSCRIPTION_REQUIRED',error:(e2&&e2.message)||'Подписка Riff не активна.'}),{status:402,headers:{'Content-Type':'application/json'}});}}",
+"if(edgeRes&&edgeRes.status===402){notifySubscriptionRequired(await edgeRes.clone().json().catch(function(){return {};}));return edgeRes;}",
 "if(edgeRes&&edgeRes.ok)return edgeRes;",
 "if(edgeRes.status===502 && url.pathname==='/api/stream-info' && url.searchParams.get('nativeHls')==='1' && !url.searchParams.has('bust') && !init.signal?.aborted){",
 "  url.searchParams.set('bust',String(Date.now()));",
@@ -285,7 +290,8 @@ edit('index.html',s=>s.replaceAll('mobile8','mobile9'))
 edit('index.html',s=>s.replaceAll('mobile9','mobile10'))
 edit('index.html',s=>s.replaceAll('mobile10','mobile11'))
 edit('index.html',s=>s.replaceAll('mobile11','mobile12'))
-edit('index.html',s=>s.replaceAll('mobile12','mobile14'))
+edit('riff-web-bridge.js',s=>s+'\n(function(){function showSub(msg){try{var a=document.querySelectorAll("audio,video");for(var i=0;i<a.length;i++){a[i].pause();a[i].removeAttribute("src");a[i].load();}}catch(_){}if(document.getElementById("riff-sub-gate"))return;var d=document.createElement("div");d.id="riff-sub-gate";d.setAttribute("style","position:fixed;inset:0;z-index:2147483647;background:#0b0b0e;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:-apple-system,BlinkMacSystemFont,sans-serif");d.innerHTML="<div style=\\"max-width:460px;background:#17171c;border:1px solid #30303a;border-radius:20px;padding:28px\\"><h1 style=\\"margin:0 0 12px;font-size:24px\\">Подписка Riff не активна</h1><p id=\\"riff-sub-msg\\" style=\\"margin:0 0 20px;color:#c4c4cc;line-height:1.5\\"></p><a href=\\"https://t.me/Rifflrc_bot\\" target=\\"_blank\\" rel=\\"noopener\\" style=\\"display:inline-block;margin:6px;padding:12px 18px;border-radius:12px;background:#7c3aed;color:#fff;text-decoration:none;font-weight:700\\">Открыть @Rifflrc_bot</a><button id=\\"riff-sub-retry\\" style=\\"margin:6px;padding:12px 18px;border-radius:12px;border:0;background:#27272f;color:#fff;font-weight:700;cursor:pointer\\">Проверить снова</button><button id=\\"riff-sub-out\\" style=\\"margin:6px;padding:12px 18px;border-radius:12px;border:0;background:#27272f;color:#fda4af;font-weight:700;cursor:pointer\\">Выйти</button></div>";(document.body||document.documentElement).appendChild(d);var m=document.getElementById("riff-sub-msg");if(m)m.textContent=msg||"Доступ к музыке и кино приостановлен. Оформи или продли подписку в @Rifflrc_bot.";document.getElementById("riff-sub-retry").onclick=function(){location.reload();};document.getElementById("riff-sub-out").onclick=function(){window.electronAPI.cloudLogout().finally(function(){location.reload();});};}window.addEventListener("riff:subscription-required",function(e){showSub(e&&e.detail&&e.detail.message);});function verifySub(){if(!window.electronAPI||!window.electronAPI.cloudCheckSubscription)return;window.electronAPI.cloudAccountStatus().then(function(st){if(!st||!st.signedIn)return;window.electronAPI.cloudCheckSubscription().then(function(r){if(!r||!r.subscription||!r.subscription.active)showSub();}).catch(function(){});}).catch(function(){});}setTimeout(verifySub,1500);setInterval(verifySub,180000);})();\n');
+edit('index.html',s=>s.replaceAll('mobile12','mobile14').replaceAll('mobile14','mobile15'))
 const hash=require('crypto').createHash('sha256')
 for(const f of fs.readdirSync(base))if(fs.statSync(base+f).isFile())hash.update(fs.readFileSync(base+f))
 edit('sw.js',s=>s.split("self.addEventListener('fetch'")[0].replace(/shell-v\d+/,'shell-'+hash.digest('hex').slice(0,12)).replace('cache.addAll(SHELL)',"cache.addAll(SHELL.map(p=>new Request(p,{cache:'reload'})))")+

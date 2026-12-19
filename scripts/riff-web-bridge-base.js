@@ -15,7 +15,13 @@
   var session = null;
   try { session = JSON.parse(rawGet.call(localStorage, token) || 'null'); } catch (_) {}
 
-  function saveSession(value) { session = value || null; if (session) rawSet.call(localStorage, token, JSON.stringify(session)); else rawRemove.call(localStorage, token); }
+  var edgeState = { token: '', expiresAt: 0, pending: null };
+  function clearEdgeToken() { edgeState.token = ''; edgeState.expiresAt = 0; edgeState.pending = null; }
+  function notifySubscriptionRequired(body) {
+    clearEdgeToken();
+    window.dispatchEvent(new CustomEvent('riff:subscription-required', { detail: { message: (body && body.error) || 'Подписка Riff не активна. Оформи или продли доступ в @Rifflrc_bot.' } }));
+  }
+  function saveSession(value) { session = value || null; if (!session) clearEdgeToken(); if (session) rawSet.call(localStorage, token, JSON.stringify(session)); else rawRemove.call(localStorage, token); }
   function baseHeaders(extra) { var h = new Headers(extra || {}); if (session && session.access_token) h.set('Authorization', 'Bearer ' + session.access_token); return h; }
   async function request(url, options) {
     options = options || {};
@@ -23,8 +29,23 @@
     if (options.body != null && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
     var res = await fetch(url, Object.assign({}, options, { headers: headers, cache: 'no-store' }));
     var body = await res.json().catch(function () { return {}; });
+    if (res.status === 402 || (body && body.code === 'SUBSCRIPTION_REQUIRED' && res.status === 402)) { notifySubscriptionRequired(body); }
     if (!res.ok) throw new Error(body.msg || body.error_description || body.message || body.error || ('HTTP ' + res.status));
     return body;
+  }
+  async function fetchEdgeToken(force) {
+    if (!force && edgeState.token && edgeState.expiresAt - Date.now() > 45000) return edgeState.token;
+    if (!force && edgeState.pending) return edgeState.pending;
+    edgeState.pending = (async function () {
+      var access = await accessToken();
+      if (!access) throw new Error('Войди в аккаунт Riff.');
+      var data = await request('/api/riff/edge-token', { headers: { Authorization: 'Bearer ' + access } });
+      if (!data || !data.edgeToken) { notifySubscriptionRequired(data); throw new Error('Подписка Riff не активна.'); }
+      edgeState.token = data.edgeToken;
+      edgeState.expiresAt = Number(data.edgeTokenExpiresAt || (Date.now() + 240000));
+      return edgeState.token;
+    })().finally(function () { edgeState.pending = null; });
+    return edgeState.pending;
   }
   function profile(user) {
     if (!user || !user.id) return null;
@@ -211,6 +232,8 @@
       return { opened: true };
     },
     cloudLogout: async function () { try { if (session && session.access_token) await request('/auth/v1/logout?scope=local', { method: 'POST' }); } catch (_) {} saveSession(null); return true; },
+    cloudCheckSubscription: function () { return request('/api/riff/subscription'); },
+    cloudGetEdgeToken: function (force) { return fetchEdgeToken(Boolean(force)); },
     cloudSyncFavorites: syncFavorites,
     onCloudAuthResult: function (fn) { callbacks.auth.push(fn); },
     onCloudFavoritesChanged: function (fn) { callbacks.favorites.push(fn); },
