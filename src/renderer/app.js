@@ -1812,6 +1812,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   var cachedActiveGapEl = null, cachedTvkScrubber = null, cachedLyricsValidLines = null, cachedLyricsRef = null;
   var swiftRot = 0, swiftBars = null;
   var activeStreamRecovery = null;
+  const appleWebAudio = document.documentElement.classList.contains('riff-web') &&
+    (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  let recoveryGeneration = 0;
+  let pendingNativeSeek = null;
+  let appleRecoveryCount = 0;
+  function cancelNativeRecovery() {
+    recoveryGeneration++;
+    pendingNativeSeek = null;
+    if (appleWebAudio) activeStreamRecovery = null;
+  }
   var state = { vibeTracks: [], _autoplayAnchorSeeds: [], _autoplayPool: [], isLoadingLyrics: false, lyricsLoaded: false };
   const pendingFavoriteEdits = new Map();
   const favoriteEditKey = track => JSON.stringify([track.artist, String(track.title || '')
@@ -8030,6 +8040,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (el.trackLoadingOverlay) el.trackLoadingOverlay.classList.add('hidden');
     }
 
+    cancelNativeRecovery();
+    appleRecoveryCount = 0;
     state.loadToken++;
     const currentToken = state.loadToken;
     applyCachedStreamToTrack(track, selectedQuality);
@@ -13152,6 +13164,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   function pauseSmooth() {
+    if (appleWebAudio) cancelNativeRecovery();
     saveLastPlaybackState();
     stopCrossfadeTail();
     state.isLoadingTrack = false;
@@ -14005,6 +14018,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     let lastStreamErrorToastTime = 0;
 
     async function recoverCurrentStreamOnce(resumePos, myToken) {
+      const generation = recoveryGeneration;
+      const stale = () => myToken !== state.loadToken || generation !== recoveryGeneration;
+      if (appleWebAudio && pendingNativeSeek?.token === myToken) resumePos = pendingNativeSeek.position;
       if (syncState && syncState.active) return;
       if (el.trackLoadingOverlay) el.trackLoadingOverlay.classList.add('hidden');
       const cur = state.currentTrack;
@@ -14020,7 +14036,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       let d = null;
-      cur._retryCount = (cur._retryCount || 0) + 1;
+      if (appleWebAudio) {
+        streamPrefetchCache.delete(getStreamCacheKey(cur));
+        delete cur._preloadedAt;
+        delete cur._preloadedStreamUrl;
+        // A short burst of "playing" must not restart the same failed stream forever.
+        cur._retryCount = ++appleRecoveryCount;
+      } else {
+        cur._retryCount = (cur._retryCount || 0) + 1;
+      }
       if (cur._retryCount > 2) {
         cur._gaveUp = true;
         cur._unavailNotice = true;
@@ -14058,7 +14082,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         const retryUrl = `http://127.0.0.1:${state.serverPort}/api/stream-info?url=${encodeURIComponent(cur.url || '')}&id=${encodeURIComponent(cur._exactRemoteVideo || cur.id || '')}&platform=${encodeURIComponent(cur.platform || state.platform)}&title=${encodeURIComponent(cur.title || '')}&artist=${encodeURIComponent(cur.artist || '')}&duration=${encodeURIComponent(cur.duration || 0)}&quality=${qQuality}&q=${qSearch}${forceYtDlpParam}${isRiffStream}${exactSource}&bust=${Date.now()}`;
         const r = await fetch(retryUrl, { signal: AbortSignal.timeout(retryTimeoutMs) });
         d = await r.json();
-        if (myToken !== state.loadToken) return;
+        if (stale()) return;
+        if (appleWebAudio && resumePos > 0 && !el.nativeAudio.paused &&
+            el.nativeAudio.readyState >= 3 && Math.abs(el.nativeAudio.currentTime - resumePos) > 0.35) {
+          state.isLoadingTrack = false;
+          return;
+        }
         if (d && d.success && d.streamUrl) {
           cur._preloadedStreamUrl = d.streamUrl;
           if (hlsInstance) {
@@ -14088,14 +14117,20 @@ document.addEventListener('DOMContentLoaded', async () => {
               }
             });
           } else {
+            // WebKit can discard currentTime assignments before HLS metadata arrives.
+            if (appleWebAudio && resumePos > 0 && Number.isFinite(resumePos)) {
+              pendingNativeSeek = { token: myToken, position: resumePos };
+            }
             el.nativeAudio.src = d.streamUrl;
-            restoreSeek();
+            if (!appleWebAudio) restoreSeek();
             playSmooth();
           }
           return;
         }
       } catch (_) {}
 
+      if (stale()) return;
+      if (appleWebAudio && cur._retryCount < 2) return recoverCurrentStreamOnce(resumePos, myToken);
       cur._gaveUp = true;
       cur._unavailNotice = true;
       recordFailedTrack(cur);
@@ -14123,8 +14158,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (playbackStallTimer) clearTimeout(playbackStallTimer);
       playbackStallTimer = null;
     }
+    let stallGeneration = -1;
     function watchPlaybackStall() {
       if (syncState && syncState.active) return;
+      if (appleWebAudio && playbackStallTimer && stallGeneration === recoveryGeneration) return;
+      stallGeneration = recoveryGeneration;
+      const generation = recoveryGeneration;
       clearPlaybackStallTimer();
       const token = state.loadToken;
       const stallPos = (el.nativeAudio && Number.isFinite(el.nativeAudio.currentTime)) ? el.nativeAudio.currentTime : 0;
@@ -14132,6 +14171,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         playbackStallTimer = null;
         if (syncState && syncState.active) return;
         if (token !== state.loadToken) return;
+        if (appleWebAudio) {
+          const audio = el.nativeAudio;
+          if (generation !== recoveryGeneration || audio.paused || audio.ended) return;
+          if (Math.abs(audio.currentTime - stallPos) > 0.35) {
+            if (audio.readyState < 3) watchPlaybackStall();
+            return;
+          }
+        }
         if (state.isLoadingTrack) {
           recoverCurrentStream((el.nativeAudio && Number.isFinite(el.nativeAudio.currentTime)) ? el.nativeAudio.currentTime : 0);
           return;
@@ -14139,7 +14186,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!el.nativeAudio || el.nativeAudio.paused || el.nativeAudio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return;
         if (Math.abs((el.nativeAudio.currentTime || 0) - stallPos) > 0.5) return;
         recoverCurrentStream(el.nativeAudio.currentTime || 0);
-      }, 12000);
+      }, appleWebAudio ? 4500 : 12000);
     }
 
     el.nativeAudio.addEventListener('error', () => {
@@ -14190,6 +14237,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     el.nativeAudio.addEventListener('loadedmetadata', () => {
       state.audioDurationStale = false;
+      if (pendingNativeSeek?.token === state.loadToken) {
+        try {
+          el.nativeAudio.currentTime = pendingNativeSeek.position;
+          pendingNativeSeek = null;
+        } catch (_) {}
+      }
       applyAudioSettings();
       try {
         const tr = getTrackTrim(state.currentTrack);
