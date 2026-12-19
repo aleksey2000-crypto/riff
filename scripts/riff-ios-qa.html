@@ -1,0 +1,23 @@
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name=robots content=noindex>
+<style>body{background:#111;color:white;font:21px system-ui}button{padding:20px;font-size:24px}pre{font-size:17px}</style>
+<h3>Riff · Safari HLS</h3><button disabled>Start</button><audio playsinline></audio><pre></pre>
+<script>
+const a=document.querySelector('audio'),b=document.querySelector('button'),out=document.querySelector('pre')
+let i=0,log=[],urls=[],start
+const names=['44','COLLECTOR']
+function add(s){log.push(s);out.textContent=log.join('\n')}
+a.onerror=()=>add('ERROR '+a.error.code)
+a.onplaying=()=>add(names[i]+' '+a.currentTime.toFixed(1)+'s +'+Math.round(performance.now()-start)+'ms')
+a.ontimeupdate=()=>{
+ if(a.currentTime>1 && a.currentTime<30&&!a.seeking)a.currentTime=41
+ if(a.currentTime>51&&!a.paused){a.pause();add(names[i]+' PASS 51s');if(!i){i++;run()}else b.textContent='DONE'}
+}
+function run(){start=performance.now();a.src=urls[i];a.play().catch(e=>add(e.name))}
+b.onclick=()=>{b.disabled=true;run()}
+Promise.all(['Secm739Xqyk','HrB0P-ApTm4'].map(async id=>{
+const r=await fetch('https://riff-music-edge.alekseyrazdobreev2000.workers.dev/api/stream-info?id='+id+'&platform=ytmusic&quality=medium&nativeHls=1&seg0=0')
+const j=await r.json()
+if(!j.isHls||j.resolvedId!==id)throw Error(id+' '+r.status)
+return j.streamUrl
+})).then(u=>{urls=u;b.disabled=false;add('Ready')}).catch(e=>add(String(e)))
+</script>

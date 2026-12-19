@@ -1814,11 +1814,25 @@ document.addEventListener('DOMContentLoaded', async () => {
   var activeStreamRecovery = null;
   const appleWebAudio = document.documentElement.classList.contains('riff-web') &&
     (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  let finishNetworkWait = null;
+  function waitForPlaybackNetwork() {
+    return new Promise(resolve => {
+      const done = () => {
+        window.removeEventListener('online', done);
+        finishNetworkWait = null;
+        resolve();
+      };
+      finishNetworkWait = done;
+      window.addEventListener('online', done);
+      if (navigator.onLine) done();
+    });
+  }
   let recoveryGeneration = 0;
   let pendingNativeSeek = null;
   let appleRecoveryCount = 0;
   function cancelNativeRecovery() {
     recoveryGeneration++;
+    finishNetworkWait?.();
     pendingNativeSeek = null;
     if (appleWebAudio) activeStreamRecovery = null;
   }
@@ -14020,6 +14034,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     async function recoverCurrentStreamOnce(resumePos, myToken) {
       const generation = recoveryGeneration;
       const stale = () => myToken !== state.loadToken || generation !== recoveryGeneration;
+      if (appleWebAudio && !navigator.onLine) {
+        state.isLoadingTrack = true;
+        await waitForPlaybackNetwork();
+        if (stale()) return;
+      }
       if (appleWebAudio && pendingNativeSeek?.token === myToken) resumePos = pendingNativeSeek.position;
       if (syncState && syncState.active) return;
       if (el.trackLoadingOverlay) el.trackLoadingOverlay.classList.add('hidden');
