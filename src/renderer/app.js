@@ -3039,6 +3039,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   function setAdv(name, boolVal) {
     localStorage.setItem(`riff_adv_${name}`, boolVal ? 'true' : 'false');
   }
+  const ARTWORK_COLOR_THEME_REVISION = '1';
+  if (localStorage.getItem('riff_artwork_color_theme') !== ARTWORK_COLOR_THEME_REVISION) {
+    setAdv('mesh_gradient', true);
+    setAdv('mesh_cover_color', true);
+    localStorage.setItem('riff_artwork_color_theme', ARTWORK_COLOR_THEME_REVISION);
+  }
 
   function systemPrefersReducedMotion() {
     try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }

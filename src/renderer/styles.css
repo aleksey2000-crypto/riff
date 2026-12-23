@@ -1044,7 +1044,7 @@ body.perf .app-icon-option-box {
 }
 
 .rail-drawer-title {
-  font-size: calc(18px * var(--font-scale, 1));
+  font-size: clamp(1.25rem, 2vw, 2.25rem);
   font-weight: 700;
   color: var(--md-sys-color-on-surface);
   line-height: 1;
