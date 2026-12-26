@@ -296,7 +296,7 @@ edit('index.html',s=>s.replaceAll('mobile12','mobile14').replaceAll('mobile14','
 const startupDefaults=JSON.parse(fs.readFileSync(base+'defaults.json','utf8'))
 edit('app.js',s=>s.replace(/function getDefaultsJsonSync\(\)\s*\{[^]*?return null;\s*\}/,()=> 'function getDefaultsJsonSync(){return JSON.parse('+JSON.stringify(JSON.stringify(startupDefaults))+')}' ))
 edit('styles.css',s=>s.replace(/^@import url\('https:\/\/fonts.googleapis.com[^\n]+\n/,''))
-edit('index.html',s=>s.replace(/(<link href="https:\/\/fonts.googleapis.com[^"]+" rel="stylesheet")>/g,`$1 media="print" onload="this.media='all'">`).replace(/<script src="/g,'<script defer src="').replaceAll('1219share1','speed58').replace('href="styles.css"','href="styles.css?v=speed58"'))
+edit('index.html',s=>s.replace(/(<link href="https:\/\/fonts.googleapis.com[^"]+" rel="stylesheet")>/g,`$1 media="print" onload="this.media='all'">`).replace(/<script src="/g,'<script defer src="').replaceAll('1219share1','speed59').replace('href="styles.css"','href="styles.css?v=speed59"'))
 const hash=require('crypto').createHash('sha256')
 for(const f of fs.readdirSync(base))if(fs.statSync(base+f).isFile())hash.update(fs.readFileSync(base+f))
 edit('sw.js',s=>s.split("self.addEventListener('fetch'")[0].replace(/shell-v\d+/,'shell-'+hash.digest('hex').slice(0,12)).replace('cache.addAll(SHELL)',"cache.addAll(SHELL.map(p=>new Request(p,{cache:'reload'})))")+

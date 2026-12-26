@@ -7857,6 +7857,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     const target = riffDeviceOutputId();
     if (!target || !window.electronAPI?.cloudSendControl) return false;
     try {
+      if (action === 'play-pause' && state._remotePlayback) {
+        state._remotePlayback.isPlaying = !state._remotePlayback.isPlaying;
+        state._remotePlayback.updatedAt = Date.now();
+        state.isPlaying = Boolean(state._remotePlayback.isPlaying);
+        updatePlayPauseButton(state.isPlaying, false);
+      } else if (action === 'seek' && state._remotePlayback && payload && Number.isFinite(Number(payload.positionMs))) {
+        state._remotePlayback.positionMs = Math.max(0, Number(payload.positionMs));
+        state._remotePlayback.updatedAt = Date.now();
+      }
       await window.electronAPI.cloudSendControl(action, target, payload || undefined);
       return true;
     } catch (error) {
@@ -7864,6 +7873,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       return false;
     }
   }
+  window.__riffSendOutputCommand = riffSendOutputCommand;
+  window.__riffOutputIsRemote = riffOutputIsRemote;
 
   function streamIdentityQuery(track) {
     if (track._exactRemoteVideo) return '&exactSource=1';
@@ -30875,7 +30886,12 @@ function bindCoverHoldZoom(wrapEl) {
         if (typeof showToast === 'function') showToast(error?.message || 'Не удалось продолжить трек на этом устройстве');
       });
       if (oldOutput && localId && oldOutput !== localId) Promise.resolve(window.electronAPI?.cloudSendControl?.('stop', oldOutput)).catch(() => {});
-    } else if (action === 'play-pause') togglePlayPause();
+    } else if (action === 'play-pause') {
+      const localId = String(window.__riffLocalDeviceId || '');
+      if (localId) localStorage.setItem('riff_remote_target_device', localId);
+      state._remotePlayback = null;
+      togglePlayPause();
+    }
     else if (action === 'next') playNext();
     else if (action === 'prev') playPrev();
     else if (action === 'seek' && el.nativeAudio) {
@@ -45089,40 +45105,86 @@ function bindCoverHoldZoom(wrapEl) {
     const switchDevice = async (target) => {
       const localId = String(window.__riffLocalDeviceId || '');
       const oldTarget = riffDeviceOutputId() || localId;
-      if (!target || target === oldTarget) return;
+      if (!target) return { ok: false, error: ru ? 'Устройство не выбрано.' : 'No device selected.' };
+      if (target === oldTarget) return { ok: true, target };
       const devices = window.__riffRemoteDevices || [];
       const previousDevice = devices.find(device => device.id === oldTarget);
       const previousRemoteState = oldTarget !== localId ? payloadFromRemote(previousDevice?.playback) : null;
       const localState = oldTarget === localId
         ? riffPlaybackPayload(state.currentTrack, state.queue, state.queueIndex, (el.nativeAudio?.currentTime || 0) * 1000, state.isPlaying)
         : previousRemoteState;
+      const notify = (msg, kind = 'info') => {
+        if (remoteStatus) remoteStatus.textContent = msg;
+        if (typeof showToast === 'function') showToast(msg, kind);
+      };
       if (target === localId) {
         localStorage.setItem('riff_remote_target_device', localId);
-        remoteTarget.value = localId;
+        state._remotePlayback = null;
+        if (remoteTarget) remoteTarget.value = localId;
         if (localState?.active) window.dispatchEvent(new CustomEvent('riff-cloud-remote-control', { detail: { action: 'handoff', payload: localState } }));
-        else if (oldTarget !== localId) await window.electronAPI.cloudSendControl('stop', oldTarget).catch(() => {});
-        if (oldTarget !== localId && localState?.active) await window.electronAPI.cloudSendControl('stop', oldTarget).catch(() => {});
-        if (remoteStatus) remoteStatus.textContent = ru ? 'Продолжаю на этом компьютере.' : 'Continuing on this computer.';
-        return;
+        if (oldTarget !== localId) await window.electronAPI.cloudSendControl('stop', oldTarget).catch(() => {});
+        const msg = ru ? 'Продолжаю на этом устройстве' : 'Continuing on this device';
+        notify(msg, 'success');
+        renderOutputPicker();
+        return { ok: true, target: localId };
       }
       const targetDevice = devices.find(device => device.id === target);
-      if (!targetDevice?.online) { if (remoteStatus) remoteStatus.textContent = ru ? 'Устройство сейчас не в сети.' : 'That device is offline.'; return; }
-      if (oldTarget === localId && state.currentTrack && (state.currentTrack.platform === 'local' || /^(file:|\/)/i.test(String(state.currentTrack.url || '')))) {
-        if (remoteStatus) remoteStatus.textContent = ru ? 'Локальный файл нельзя передать на другое устройство.' : 'Local files cannot be moved to another device.';
-        remoteTarget.value = oldTarget;
-        return;
+      if (!targetDevice?.online) {
+        const msg = ru ? 'Устройство сейчас не в сети.' : 'That device is offline.';
+        notify(msg, 'error');
+        return { ok: false, error: msg };
+      }
+      if (oldTarget === localId && state.currentTrack && (state.currentTrack.platform === 'local' || /^(file:|blob:|\/)/i.test(String(state.currentTrack.url || '')))) {
+        const msg = ru ? 'Локальный файл нельзя передать на другое устройство.' : 'Local files cannot be moved to another device.';
+        notify(msg, 'error');
+        if (remoteTarget) remoteTarget.value = oldTarget;
+        return { ok: false, error: msg };
       }
       if (localState?.active) {
-        if (!localState.track?.url) { if (remoteStatus) remoteStatus.textContent = ru ? 'Не удалось передать адрес потока.' : 'Could not transfer the stream address.'; remoteTarget.value = oldTarget; return; }
+        const streamAddr = localState.track?.url || localState.track?.uri || '';
+        if (!streamAddr) {
+          const msg = ru ? 'Не удалось передать адрес потока.' : 'Could not transfer the stream address.';
+          notify(msg, 'error');
+          if (remoteTarget) remoteTarget.value = oldTarget;
+          return { ok: false, error: msg };
+        }
+        localState.track = { ...localState.track, url: streamAddr, uri: localState.track?.uri || streamAddr };
         try { await window.electronAPI.cloudSendControl('handoff', target, localState); }
-        catch (error) { if (remoteStatus) remoteStatus.textContent = error?.message || (ru ? 'Не удалось переключить воспроизведение.' : 'Could not switch playback.'); remoteTarget.value = oldTarget; return; }
+        catch (error) {
+          const msg = error?.message || (ru ? 'Не удалось переключить воспроизведение.' : 'Could not switch playback.');
+          notify(msg, 'error');
+          if (remoteTarget) remoteTarget.value = oldTarget;
+          return { ok: false, error: msg };
+        }
       }
       if (oldTarget !== localId && oldTarget !== target) await window.electronAPI.cloudSendControl('stop', oldTarget).catch(() => {});
-      if (oldTarget === localId && el.nativeAudio) { el.nativeAudio.pause(); state.isPlaying = false; }
+      if (oldTarget === localId && el.nativeAudio) {
+        el.nativeAudio.pause();
+        state.isPlaying = false;
+        updatePlayPauseButton(false, false);
+      }
       localStorage.setItem('riff_remote_target_device', target);
-      remoteTarget.value = target;
-      if (remoteStatus) remoteStatus.textContent = `${ru ? 'Играет на' : 'Playing on'} ${targetDevice.name}`;
+      if (remoteTarget) remoteTarget.value = target;
+      if (localState?.active) {
+        state._remotePlayback = { positionMs: localState.positionMs || 0, durationMs: localState.durationMs || 0, updatedAt: Date.now(), isPlaying: localState.isPlaying !== false, deviceName: targetDevice.name || '' };
+      } else if (targetDevice.playback?.track) {
+        const rem = payloadFromRemote(targetDevice.playback);
+        if (rem) {
+          state.currentTrack = rem.track;
+          state.queue = rem.queue;
+          state.queueIndex = Math.max(0, Math.min(rem.queue.length - 1, rem.queueIndex || 0));
+          state.isPlaying = Boolean(rem.isPlaying);
+          state.isLoadingTrack = false;
+          state._remotePlayback = { positionMs: rem.positionMs || 0, durationMs: rem.durationMs || 0, updatedAt: Date.now(), isPlaying: Boolean(rem.isPlaying), deviceName: targetDevice.name || '' };
+          updateNowPlayingUI(rem.track);
+          updatePlayPauseButton(state.isPlaying, false);
+        }
+      } else {
+        state._remotePlayback = null;
+      }
+      notify(`${ru ? 'Пульт:' : 'Playing on'} ${targetDevice.name}`, 'success');
       renderOutputPicker();
+      return { ok: true, target };
     };
     const renderOutputPicker = () => {
       const popover = document.getElementById('riff-output-device-popover');
@@ -45216,14 +45278,43 @@ function bindCoverHoldZoom(wrapEl) {
           window.__riffApplySharedMusic?.(result);
         } catch (_) {}
       }, 20_000);
+      window.clearTimeout(window.__riffRemotePollTimer);
       window.clearInterval(window.__riffRemotePollTimer);
+      window.clearInterval(window.__riffPublishPlaybackTimer);
       const lastCommandKey = `riff_remote_command_${profile.id || 'account'}`;
       let remotePollBusy = false;
+      let lastStateVersion = null;
+      let lastPubKey = '';
+      let lastPubQueueSig = '';
+      let lastPubAt = 0;
+      const publishLocalPlayback = async (force = false) => {
+        const localId = String(window.__riffLocalDeviceId || '');
+        if (!localId || !window.electronAPI?.cloudPublishPlayback) return;
+        const localOutput = riffDeviceOutputId() === localId;
+        const audio = el.nativeAudio;
+        const posMs = localOutput ? Math.floor((audio?.currentTime || 0) * 1000) : 0;
+        const snap = localOutput
+          ? riffPlaybackPayload(state.currentTrack, state.queue, state.queueIndex, posMs, state.isPlaying)
+          : riffPlaybackPayload(null, [], 0, 0, false);
+        const qSig = snap.queue.map(x => x.id).join('|');
+        const key = `${snap.active}|${snap.track?.id || ''}|${snap.isPlaying}|${snap.queueIndex}|${qSig}`;
+        const now = Date.now();
+        if (!force && key === lastPubKey && now - lastPubAt < (snap.isPlaying ? 4500 : 15000)) return;
+        const body = qSig === lastPubQueueSig && lastPubQueueSig ? { ...snap, keepQueue: true } : snap;
+        if (body.keepQueue) delete body.queue;
+        lastPubKey = key;
+        lastPubQueueSig = qSig;
+        lastPubAt = now;
+        try { await window.electronAPI.cloudPublishPlayback(body); } catch (_) {}
+      };
+      window.__riffPublishPlaybackTimer = window.setInterval(() => { publishLocalPlayback(false); }, 1500);
       const pollRemoteControl = async () => {
         if (remotePollBusy) return;
         remotePollBusy = true;
+        let nextDelay = 120;
         try {
-          const poll = await window.electronAPI.cloudPollRemoteControl?.();
+          const poll = await window.electronAPI.cloudPollRemoteControl?.({ waitMs: 15000, sinceState: lastStateVersion });
+          if (poll && poll.stateVersion !== undefined && poll.stateVersion !== null) lastStateVersion = poll.stateVersion;
           const devices = Array.isArray(poll?.devices) ? poll.devices : [];
           window.__riffRemoteDevices = devices;
           renderOutputPicker();
@@ -45232,8 +45323,9 @@ function bindCoverHoldZoom(wrapEl) {
           const remoteOutput = outputId && outputId !== localId ? devices.find(device => device.id === outputId) : null;
           if (remoteOutput && !remoteOutput.online) {
             localStorage.setItem('riff_remote_target_device', localId);
+            state._remotePlayback = null;
             if (remoteTarget) remoteTarget.value = localId;
-            if (remoteStatus) remoteStatus.textContent = ru ? 'Устройство отключилось. Вывод переключён на этот компьютер.' : 'Device disconnected. Output returned to this computer.';
+            if (remoteStatus) remoteStatus.textContent = ru ? 'Устройство отключилось. Вывод переключён на это устройство.' : 'Device disconnected. Output returned to this device.';
           } else if (remoteOutput?.playback?.track) {
             const playback = remoteOutput.playback;
             const track = mapCloudTrack(playback.track);
@@ -45246,6 +45338,7 @@ function bindCoverHoldZoom(wrapEl) {
             state.queueIndex = Math.max(0, Math.min(state.queue.length - 1, Number(playback.queueIndex) || 0));
             state.isPlaying = Boolean(playback.isPlaying);
             state.isLoadingTrack = false;
+            state._remotePlayback = { positionMs: position, durationMs: duration, updatedAt: Date.now(), isPlaying: Boolean(playback.isPlaying), deviceName: remoteOutput.name || '' };
             updateNowPlayingUI(track);
             updatePlayPauseButton(state.isPlaying, false);
             if (!isDraggingScrubber) {
@@ -45253,26 +45346,25 @@ function bindCoverHoldZoom(wrapEl) {
               if (el.timeDuration) el.timeDuration.textContent = formatDuration(duration / 1000);
               scrubProgress = duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0;
             }
+          } else if (!remoteOutput) {
+            state._remotePlayback = null;
           }
-          const localOutput = riffDeviceOutputId() === localId;
-          const audio = el.nativeAudio;
-          const playbackSnapshot = localOutput
-            ? riffPlaybackPayload(state.currentTrack, state.queue, state.queueIndex, (audio?.currentTime || 0) * 1000, state.isPlaying)
-            : riffPlaybackPayload(null, [], 0, 0, false);
-          await window.electronAPI.cloudPublishPlayback?.(playbackSnapshot);
           const command = poll?.command;
-          if (!command?.id) return;
-          if (localStorage.getItem(lastCommandKey) === command.id) {
+          if (command?.id) {
+            if (localStorage.getItem(lastCommandKey) !== command.id) {
+              localStorage.setItem(lastCommandKey, command.id);
+              window.dispatchEvent(new CustomEvent('riff-cloud-remote-control', { detail: command }));
+            }
             await window.electronAPI.cloudAckRemoteControl?.(command.id);
-            return;
+            setTimeout(() => publishLocalPlayback(true), 250);
           }
-          localStorage.setItem(lastCommandKey, command.id);
-          window.dispatchEvent(new CustomEvent('riff-cloud-remote-control', { detail: command }));
-          await window.electronAPI.cloudAckRemoteControl?.(command.id);
-        } catch (_) {} finally { remotePollBusy = false; }
+        } catch (_) { nextDelay = 2500; } finally {
+          remotePollBusy = false;
+          window.__riffRemotePollTimer = window.setTimeout(pollRemoteControl, nextDelay);
+        }
       };
+      publishLocalPlayback(true);
       pollRemoteControl();
-      window.__riffRemotePollTimer = window.setInterval(pollRemoteControl, 1600);
       window.clearInterval(window.__riffDeviceListTimer);
       window.__riffDeviceListTimer = window.setInterval(() => {
         if (remoteDevicePollBusy) return;

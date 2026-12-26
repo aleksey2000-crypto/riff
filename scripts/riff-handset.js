@@ -345,15 +345,83 @@ window.riffMobile=function(s,p){
    return waveRefreshPromise;
  }
 
- $('#rmOutput').onclick=async()=>{
-   menu('Устройства');const hint=item('p','Ищем устройства…',content);
-   try{await p.refreshDevices();const devices=document.getElementById('riff-device-target');
-    if(!hint.isConnected)return;
-    const online=[...(devices?.options||[])].filter(d=>d.value&&!d.disabled&&!/не в сети|offline/i.test(d.textContent));
-    hint.textContent=online.length?'Выбери, где слушать':'Нет устройств в сети';
-    for(const d of online)option(d.text,async()=>{await p.switchDevice(d.value);$('#rmOutputName').textContent=d.text.replace(/\s*[·•].*$/,'')})
-   }catch{hint.textContent='Не удалось получить список устройств'}
+ const devIcon=plat=>plat==='android'?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 18.5h4"/></svg>':plat==='tizen-tv'?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/></svg>':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M8 21h8M12 16.5V21"/></svg>';
+ const syncOutName=()=>{
+   const localId=String(window.__riffLocalDeviceId||'');
+   const selId=String(localStorage.getItem('riff_remote_target_device')||localId||'');
+   const listDev=Array.isArray(window.__riffRemoteDevices)?window.__riffRemoteDevices:[];
+   const cur=listDev.find(x=>x.id===selId);
+   const elName=$('#rmOutputName');
+   if(!elName)return;
+   if(cur&&cur.id!==localId)elName.textContent=String(cur.name||'Устройство').replace(/\s*[·•].*$/,'');
+   else elName.textContent='Устройства';
  };
+ async function openDevicesSheet(silent=false){
+   if(!silent){menu('Устройства');}
+   else{content.replaceChildren();item('h2','Устройства',content);}
+   const hint=item('p','Ищем устройства…',content);
+   const body=node('div','rmDevList',content);
+   const paint=()=>{
+     if(!body.isConnected)return;
+     body.replaceChildren();
+     const localId=String(window.__riffLocalDeviceId||'');
+     const selId=String(localStorage.getItem('riff_remote_target_device')||localId||'');
+     const all=(Array.isArray(window.__riffRemoteDevices)?window.__riffRemoteDevices:[]).slice()
+       .sort((a,b)=>Number(b.id===selId)-Number(a.id===selId)||Number(b.online)-Number(a.online)||Number(b.id===localId)-Number(a.id===localId)||String(a.name||'').localeCompare(String(b.name||'')));
+     const activeDev=all.find(x=>x.id===selId);
+     const isRemote=Boolean(localId&&selId&&selId!==localId);
+     hint.textContent=isRemote&&activeDev
+       ? `Играет на: ${activeDev.name}`
+       : all.some(x=>x.id!==localId&&x.online)?'Нажми на устройство, чтобы перенести трек':'Открой Riff на ПК, ТВ или телефоне — он появится здесь';
+     if(isRemote&&activeDev){
+       const ctrl=node('div','rmDevCtrl',body);
+       const pb=action(ctrl,'rmDevCtrlBtn','Предыдущий',()=>p.playPrev(),'prev');
+       const pl=action(ctrl,'rmDevCtrlBtn',s.isPlaying?'Пауза':'Играть',()=>{p.togglePlayPause();setTimeout(paint,80)},s.isPlaying?'pause':'play');
+       const nx=action(ctrl,'rmDevCtrlBtn','Следующий',()=>p.playNext(),'next');
+       pb.dataset.ctrl='prev';pl.dataset.ctrl='play';nx.dataset.ctrl='next';
+     }
+     for(const d of all){
+       const isLocal=d.id===localId;
+       const isSel=d.id===selId;
+       const online=Boolean(d.online||isLocal);
+       const rowBtn=node('button','rmDevRow'+(isSel?' active':'')+(online?'':' offline'),body);
+       rowBtn.type='button';
+       rowBtn.disabled=!online;
+       const ic=node('span','rmDevIcon',rowBtn);ic.innerHTML=devIcon(d.platform);
+       const meta=node('span','rmDevMeta',rowBtn);
+       item('strong',isLocal?`${d.name||'Этот телефон'} (здесь)`:(d.name||'Устройство'),meta);
+       const tr=d.playback?.track;
+       const sub=tr?`${tr.title||''}${tr.artist?' · '+tr.artist:''}`:(isLocal?'Воспроизведение на этом устройстве':online?'В сети · готово к переключению':'Не в сети');
+       item('small',sub,meta);
+       node('span','rmDevState',rowBtn,isSel?'✓':online?'Выбрать':'Офлайн');
+       rowBtn.onclick=async()=>{
+         if(isSel)return;
+         rowBtn.disabled=true;
+         hint.textContent=`Подключаюсь к ${d.name||'устройству'}…`;
+         const res=await p.switchDevice(d.id);
+         if(res&&res.ok===false){hint.textContent=res.error||'Не удалось переключиться';rowBtn.disabled=false;return;}
+         syncOutName();
+         update();
+         paint();
+       };
+     }
+     if(!all.length){
+       const sel=document.getElementById('riff-device-target');
+       const opts=[...(sel?.options||[])].filter(o=>o.value);
+       for(const o of opts){
+         option(o.text,async()=>{await p.switchDevice(o.value);syncOutName();update()});
+       }
+     }
+     const refreshBtn=node('button','rmDevRefresh',body,'Обновить список');
+     refreshBtn.type='button';
+     refreshBtn.onclick=()=>openDevicesSheet(true);
+     syncOutName();
+   };
+   if(Array.isArray(window.__riffRemoteDevices)&&window.__riffRemoteDevices.length)paint();
+   try{await p.refreshDevices();paint();}
+   catch{if(hint.isConnected)hint.textContent='Не удалось получить список устройств';}
+ }
+ $('#rmOutput').onclick=()=>openDevicesSheet(false);
 
  $('#rmBan').onclick=async()=>{
    const curTrack=s.currentTrack;if(!curTrack)return;
@@ -1047,7 +1115,7 @@ window.riffMobile=function(s,p){
  const time=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
  seek.onpointerdown=()=>{drag=true};
  seek.oninput=()=>{drag=true;const dur=Number(seek.max)||0,value=Math.max(0,Math.min(dur,Number(seek.value)||0));$('#rmTime span').textContent=time(value);seek.style.setProperty('--played',100*value/(dur||1)+'%')};
- const commitSeek=()=>{if(!drag)return;const dur=Number(seek.max)||0,value=Math.max(0,Math.min(dur,Number(seek.value)||0));drag=false;s._pendingResumeTime=0;try{audio.currentTime=value}catch{}seek.value=value;update()};
+ const commitSeek=()=>{if(!drag)return;const dur=Number(seek.max)||0,value=Math.max(0,Math.min(dur,Number(seek.value)||0));drag=false;s._pendingResumeTime=0;if(window.__riffOutputIsRemote?.()){window.__riffSendOutputCommand?.('seek',{positionMs:Math.round(value*1000)})}else{try{audio.currentTime=value}catch{}}seek.value=value;update()};
  const cancelSeek=()=>{if(!drag)return;drag=false;update()};
  seek.onchange=commitSeek;seek.onpointerup=commitSeek;seek.onpointercancel=cancelSeek;seek.onblur=cancelSeek;seek.onkeyup=e=>{if(['ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key))commitSeek()};
  window.addEventListener('pointerup',commitSeek,{passive:true});window.addEventListener('touchend',commitSeek,{passive:true});
@@ -1071,12 +1139,14 @@ window.riffMobile=function(s,p){
    full.classList.toggle('isPlaying',!!s.isPlaying);
    $('#rmHeadBars').hidden=!s.isPlaying;
    const liked=s.favorites.some(f=>p.isSameTrack(f,t));$('#rmMiniLike').setAttribute('aria-pressed',String(liked));
-   let dur=(Number.isFinite(audio.duration)&&audio.duration>0)?audio.duration:(+t.duration||0);
-   let pos=(audio.currentTime>0||!audio.paused||s.isPlaying||s.isLoadingTrack||!s._pendingResumeTime)?(audio.currentTime||0):(s._pendingResumeTime||0);
+   const rem=window.__riffOutputIsRemote?.()?s._remotePlayback:null;
+   let dur=rem?(rem.durationMs>0?rem.durationMs/1000:(+t.duration||0)):((Number.isFinite(audio.duration)&&audio.duration>0)?audio.duration:(+t.duration||0));
+   let pos=rem?Math.max(0,Math.min(dur||Infinity,((rem.positionMs||0)+(rem.isPlaying?Math.max(0,Date.now()-(rem.updatedAt||Date.now())):0))/1000)):((audio.currentTime>0||!audio.paused||s.isPlaying||s.isLoadingTrack||!s._pendingResumeTime)?(audio.currentTime||0):(s._pendingResumeTime||0));
    $('.rmMiniPlayRing').style.setProperty('--progress',Math.min(100,100*pos/(dur||Infinity))+'%');
    seek.max=dur;if(!drag)seek.value=pos;
+   syncOutName();
    if(full.hidden)return;
-   $('#rmSource').textContent=s.myWaveActive?'Моя волна · YouTube Music':'YouTube Music';
+   $('#rmSource').textContent=rem&&rem.deviceName?`Играет на · ${rem.deviceName}`:(s.myWaveActive?'Моя волна · YouTube Music':'YouTube Music');
    $('#rmHeart').setAttribute('aria-pressed',String(liked));
    $('#rmBan').setAttribute('aria-pressed',String(p.isTrackBlocked(t)));
    $('#rmTime span').textContent=time(drag?+seek.value:pos);$('#rmTime span:last-child').textContent=time(dur);seek.style.setProperty('--played',100*(+seek.value)/(dur||1)+'%');
@@ -1091,7 +1161,7 @@ window.riffMobile=function(s,p){
            const line=item('p',trimmed,lyrics);line.dataset.time=String(Number(l.time)||0);line.tabIndex=0;line.setAttribute('role','button');
            if(!trimmed){line.classList.add('rmLyricsBreak');line.innerHTML='<i><b></b><b></b><b></b></i>'}
            lineEls.push(line);
-           line.onclick=()=>{const at=Number(line.dataset.time);if(!Number.isFinite(at))return;s._pendingResumeTime=0;lyricsBrowseUntil=0;lyrics.classList.remove('rmLyricsBrowsing');audio.currentTime=Math.max(0,at);if(audio.paused)p.togglePlayPause?.();update()};
+           line.onclick=()=>{const at=Number(line.dataset.time);if(!Number.isFinite(at))return;s._pendingResumeTime=0;lyricsBrowseUntil=0;lyrics.classList.remove('rmLyricsBrowsing');if(window.__riffOutputIsRemote?.()){window.__riffSendOutputCommand?.('seek',{positionMs:Math.round(Math.max(0,at)*1000)});if(!s.isPlaying)p.togglePlayPause?.();}else{audio.currentTime=Math.max(0,at);if(audio.paused)p.togglePlayPause?.();}update()};
            line.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();line.click()}}
          }
          lyrics.classList.remove('rmLyricsEmpty');
@@ -1109,7 +1179,7 @@ window.riffMobile=function(s,p){
      for(let j=0;j<lineEls.length;j++){lineEls[j].classList.toggle('near',i>=0?Math.abs(j-i)===1:j===0);lineEls[j].classList.toggle('past',i>=0&&j<i)}
      if(!audio.paused&&hasLines)startKaraokeRaf();
    }
-   const target=document.getElementById('riff-device-target');if(target?.selectedOptions?.[0])$('#rmOutputName').textContent=target.selectedOptions[0].textContent.replace(/\s*[·•].*$/,'');
+   syncOutName();
  }
  setInterval(()=>{if(document.hidden||root.hidden||!root.offsetWidth)return;update();let key=[s.vibeTracks?.[0]?.id,s.vibeTracks.length,s.favorites.length,s.history.length,s.playlists?.length,s.history[0]?.id,window.__riffMusicReady,Boolean(window.__riffNeedFreshTabWave)].join();if(key!==signature){signature=key;if(tab===0||tab===2||tab===3){const y=main.scrollTop;show(tab,false,true);main.scrollTop=y}}},600);
  window.addEventListener('riff-library',()=>{if(document.hidden||root.hidden||!root.offsetWidth)return;let key=[s.vibeTracks?.[0]?.id,s.vibeTracks.length,s.favorites.length,s.history.length,s.playlists?.length,s.history[0]?.id,window.__riffMusicReady,Boolean(window.__riffNeedFreshTabWave)].join();if(key!==signature){signature=key;if(tab===0||tab===2||tab===3){const y=main.scrollTop;show(tab,false,true);main.scrollTop=y}}});

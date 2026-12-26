@@ -415,3 +415,19 @@ html.riff-web .riff-cloud-auth-telegram{background:#222226!important;color:#ffff
 html.riff-web .riff-cloud-auth-code{background:#101012!important;border:1px solid rgba(255,255,255,.14)!important}
 html.riff-web .riff-cloud-auth-bot{color:#b0b0b8!important}
 }
+
+/* Interactive Devices sheet */
+#handset #rmSheet .rmDevList{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+#handset #rmSheet .rmDevCtrl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:4px}
+#handset #rmSheet .rmDevCtrlBtn{min-height:44px;margin-top:0;display:grid;place-items:center;border-radius:14px;background:#2f2f38;color:#fff}
+#handset #rmSheet .rmDevRow{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;margin-top:0;padding:10px 12px;border-radius:16px;background:#222229;color:#fff;text-align:left;border:1px solid rgba(255,255,255,.06)}
+#handset #rmSheet .rmDevRow.active{background:rgba(182,157,248,.18);border-color:rgba(182,157,248,.48)}
+#handset #rmSheet .rmDevRow.offline{opacity:.48}
+#handset #rmSheet .rmDevIcon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border-radius:11px;background:rgba(255,255,255,.08)}
+#handset #rmSheet .rmDevRow.active .rmDevIcon{background:rgba(182,157,248,.28);color:#e4d7ff}
+#handset #rmSheet .rmDevMeta{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#handset #rmSheet .rmDevMeta strong{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#handset #rmSheet .rmDevMeta small{font-size:12px;color:var(--grey);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#handset #rmSheet .rmDevState{flex:0 0 auto;font-size:12px;font-weight:700;color:#c9b8ff}
+#handset #rmSheet .rmDevRow.offline .rmDevState{color:var(--muted)}
+#handset #rmSheet .rmDevRefresh{background:transparent;border:1px solid rgba(255,255,255,.14);margin-top:4px;min-height:40px;font-size:13px}
